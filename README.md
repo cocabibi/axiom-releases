@@ -1,12 +1,24 @@
 # Axiom for Windows
 
-Installers and the update feed for Axiom. Download the latest `Axiom-Setup-*.exe` from Releases. Installed copies update themselves.
+Installers and the update feed for **Axiom**, an adaptive learning partner.
 
-## Latest: 1.4.4
+Download the latest `Axiom-Setup-*.exe` from [Releases](https://github.com/cocabibi/axiom-releases/releases). Installed copies update themselves.
 
-- PDF / TXT / Markdown / CSV / JSON uploads (not only images)
-- Learn Harness teaching rules forced in the tutor prompt
+## 1.4.4 highlights
 
-## Source
+- Attach **PDFs and text files**, not only images
+- Teaching follows the **LearnHarness** method by default (probe → plan → one step at a time)
+- Startup no longer asks how you think you learn best
 
-The TypeScript source for 1.4.4 was recovered from the packaged app (original tree lived on `Desktop/axiom` and was not previously on GitHub). Use the Cursor project that produced this release, or copy `Desktop/axiom` from the build machine and merge the 1.4.4 modules under `src/lib/files` and `src/lib/prompts`.
+## Source notes
+
+Full app source originally lived on the build machine (`Desktop/axiom`). This repo keeps:
+
+- `src/agent/prompts/` — LearnHarness tutor doctrine used in 1.4.4+
+- `src/lib/attachments.ts` — image + PDF/text attachment helpers
+- `docs/teaching-methodology.md` — teaching theory
+- `scripts/patch-release.mjs` — how 1.4.4 was applied onto the 1.4.3 build
+
+Teaching methodology reference: [LearnHarness](https://github.com/amosblomqvist/learnharness).
+
+Latest release: https://github.com/cocabibi/axiom-releases/releases/tag/v1.4.4
