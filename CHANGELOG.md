@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.9
+
+- Goals, chats, and the knowledge map follow the Grok, ChatGPT, Claude, or Gemini account signed in on that computer. Sign in to the same account on a laptop and the conversations are there.
+- Grok (xAI sign-in or an xAI API key) stores that history on the xAI account, so the computers do not need a shared drive. The same OpenAI, Claude, or Gemini API key does the same. A ChatGPT site login on its own cannot hold the history; use the same API key, or the same OneDrive, Dropbox, or Google Drive on both computers.
+- API keys and settings stay on each device. Attachments that belong to a chat come along with it.
+
 ## 1.4.8
 
 - Check for updates no longer reports `latest.yml` as missing. GitHub redirects the download through a signed link; the old updater rewrote that link and the file host answered 404. This build follows the link exactly as GitHub sent it.
