@@ -4,7 +4,7 @@ Installers and the update feed for **Axiom**, an adaptive learning partner.
 
 Download the latest `Axiom-Setup-*.exe` from [Releases](https://github.com/cocabibi/axiom-releases/releases). Installed copies update themselves.
 
-## 1.4.4 highlights
+## 1.4.5 / 1.4.4 highlights
 
 - Attach **PDFs and text files**, not only images
 - Teaching follows the **LearnHarness** method by default (probe → plan → one step at a time)
