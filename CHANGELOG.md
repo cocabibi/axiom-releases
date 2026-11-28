@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.4.10
+
+- Goals and chats follow the Grok, ChatGPT, Claude, or Gemini account connected through MCP. Sign in to that same account on a laptop and the conversations are there.
+- A Grok sign-in stores that history on the xAI account, so the laptop picks it up after the same Grok sign-in.
+- ChatGPT, Claude, and Gemini sign-ins sync when both computers are on the same OneDrive, Dropbox, or Google Drive.
+- Settings stay on each device. Attachments that belong to a chat come along with it.
+- If Check for updates still fails on a copy older than 1.4.8, install [Axiom-Setup-1.4.10.exe](https://github.com/cocabibi/axiom-releases/releases/download/v1.4.10/Axiom-Setup-1.4.10.exe) once from the release page.
+
 ## 1.4.9
 
 - Goals, chats, and the knowledge map follow the Grok, ChatGPT, Claude, or Gemini account signed in on that computer. Sign in to the same account on a laptop and the conversations are there.

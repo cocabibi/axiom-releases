@@ -21,4 +21,6 @@ Full app source originally lived on the build machine (`Desktop/axiom`). This re
 
 Teaching methodology reference: [LearnHarness](https://github.com/amosblomqvist/learnharness).
 
-Latest release: https://github.com/cocabibi/axiom-releases/releases/tag/v1.4.9
+Goals and chats follow the Grok, ChatGPT, Claude, or Gemini account connected through MCP. Sign in to that same account on another computer. A Grok sign-in stores the history on that xAI account. ChatGPT, Claude, and Gemini sync when both computers share OneDrive, Dropbox, or Google Drive. Settings stay on each device.
+
+Latest release: https://github.com/cocabibi/axiom-releases/releases/tag/v1.4.10
