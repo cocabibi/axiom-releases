@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.8
+
+- Check for updates no longer reports `latest.yml` as missing. GitHub redirects the download through a signed link; the old updater rewrote that link and the file host answered 404. This build follows the link exactly as GitHub sent it.
+- If you are still on 1.4.7 or earlier and Check for updates fails, install [Axiom-Setup-1.4.8.exe](https://github.com/cocabibi/axiom-releases/releases/download/v1.4.8/Axiom-Setup-1.4.8.exe) once from the release page. After that, updates can install themselves.
+
 ## 1.4.7
 
 - Dropping a PDF or Word document attaches the file as a chip. The text is not pasted into the composer, and there is no "Added text from" toast.

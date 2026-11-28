@@ -21,4 +21,4 @@ Full app source originally lived on the build machine (`Desktop/axiom`). This re
 
 Teaching methodology reference: [LearnHarness](https://github.com/amosblomqvist/learnharness).
 
-Latest release: https://github.com/cocabibi/axiom-releases/releases/tag/v1.4.4
+Latest release: https://github.com/cocabibi/axiom-releases/releases/tag/v1.4.8
