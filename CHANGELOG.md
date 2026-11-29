@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.4.29
+
+- Formulas render on the concept card, in the reasoning you wrote, in misconceptions, in observations, on the map chips, in the worksheet, in the capstone, and in the teaching plan. The same renderer as the chat does it. A slash you type yourself is still left as you typed it. Cards already saved pick this up after the update.
+- Difficulty is a Roman numeral, I through V. Reasoning steps are numbered the same way, and the worksheet uses the same numerals as the teaching plan.
+- While Axiom is working, the line says what it is doing. The raw trace sits behind The work.
+- If the calculator was open when you quit, it opens again next time. Closing the calculator itself does not bring it back.
+- The header no longer repeats Remake map. The button on the map stays.
+- The sidebar lists every chat, not only the newest 30, and Find a chat filters that list. A reply you have not sent yet is kept for that chat.
+- Updating no longer deletes the shortcut. A pin on the taskbar stays a pin, instead of turning into a blank page. If a pin is already blank, unpin it and pin Axiom once more after this install.
+- The icon is a triforce of hard-cornered triangles, each with a second triangle of a slightly different shade inside it.
+
 ## 1.4.28
 
 - Every formula renders. Dollar signs, a backslash in front of a dollar sign, `\frac`, `\dfrac`, roots, sums, limits, integrals, matrices, products, factorials, `n!/(n-r)!`, `dy/dx`, powers, and chemistry such as H₂O all show as math. A slash you type yourself is left as you typed it. Explanations already in a chat pick this up after the update.
