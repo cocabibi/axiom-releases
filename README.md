@@ -23,4 +23,6 @@ Teaching methodology reference: [LearnHarness](https://github.com/amosblomqvist/
 
 Goals and chats follow the Grok, ChatGPT, Claude, or Gemini account connected through MCP. Sign in to that same account on another computer. A Grok sign-in stores the history on that xAI account. ChatGPT, Claude, and Gemini sync when both computers share OneDrive, Dropbox, or Google Drive. Settings stay on each device.
 
-Latest release: https://github.com/cocabibi/axiom-releases/releases/tag/v1.4.16
+A finished lesson step follows that same account: the current step, completed concepts, mastery, and new chat messages. A later save on one computer does not wipe a step the other computer already finished. Settings stay on each device.
+
+Latest release: https://github.com/cocabibi/axiom-releases/releases/tag/v1.4.17

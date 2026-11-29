@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.4.17
+
+- The window opens again. 1.4.16 crashed on load with "a client-side exception has occurred" because the formula helper was missing from the script that draws multiple-choice questions.
+- A finished lesson step now follows the same MCP account to the other computer. That includes which step you are on, which concepts are done, mastery, and new messages in the chat. A later save on one computer no longer wipes a step the other computer already finished.
+- Progress is pushed when a step is completed, and again about once a minute and when the window is focused. Settings stay on each device.
+- If this copy is still on 1.4.16, it cannot update itself while the page is crashed. Install [Axiom-Setup-1.4.17.exe](https://github.com/cocabibi/axiom-releases/releases/download/v1.4.17/Axiom-Setup-1.4.17.exe) once from the release page. After that, Check for updates works again.
+
 ## 1.4.16
 
 - Formulas render as real notation: fractions, products, exponents, roots, subscripts, and binomials. A run of choices such as A) B) C) D) becomes separate choices, with the formula drawn in each one.
