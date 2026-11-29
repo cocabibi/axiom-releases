@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.4.21
+
+- Teaching no longer has to fit a ten-second voice. A simple idea stays short. A hard idea, or a miss, is explained until the move is clear. The tone of Nova, Orin, Rook, or Pixel no longer overrides that.
+- The tutor keeps the last 40 messages, and a longer session memory written by the main model, so a long chat stops forgetting the earlier steps.
+- Answers are graded by the main model, and every map is built by the main model. A small model was marking work wrong and drawing thin maps.
+- A big map no longer pastes every concept into every reply. The turn sees the current step and its neighbors.
+- Web search stays off while teaching or practicing, so a lesson does not wander off into a search result.
+- A line of text between choices no longer drops the later choices. A concept can have up to 12 real moves. More of the learner's recent mistakes are kept, and more attached images stay in the chat.
+- Teaching replies use a lower temperature, so a formula is less likely to drift.
+
 ## 1.4.20
 
 - Explanations are no longer pulled toward a word count, a teenager analogy, or a deeper foundation under a simple fact. A small idea is a few sentences and one example. A hard idea, or a miss, runs until the move is actually clear.
