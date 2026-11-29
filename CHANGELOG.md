@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.14
+
+- The window opens immediately. The desktop shortcut was using a different app id than the program, so Windows sat on that shortcut until it gave up. Start menu search launched the program directly, which is why that path felt instant.
+- The local server starts while the window is opening, and it no longer loads every page before the first one. A restart right after an update waits before it checks for another update.
+
 ## 1.4.13
 
 - Word counts are aims. A hard topic, a miss, or a learner who is lost can run past them. The explanation finishes, including one worked example of that step, then the check.
