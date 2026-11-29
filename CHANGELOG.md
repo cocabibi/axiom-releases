@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.13
+
+- Word counts are aims. A hard topic, a miss, or a learner who is lost can run past them. The explanation finishes, including one worked example of that step, then the check.
+- A near-miss on a hard idea, or a second try, gets that full explanation instead of a two-sentence retry.
+
 ## 1.4.12
 
 - Explanations are complete sentences, with room to actually say the idea. The old cap was about 60 words, which was turning steps into fragments.
