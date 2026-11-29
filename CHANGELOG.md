@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.20
+
+- Explanations are no longer pulled toward a word count, a teenager analogy, or a deeper foundation under a simple fact. A small idea is a few sentences and one example. A hard idea, or a miss, runs until the move is actually clear.
+- An analogy, a diagram, or an origin story is used only when it makes that step clearer. A hint that would bend the fact, or pad something simple, is skipped.
+- The tutor says so when a definition or formula might be wrong, instead of inventing a cleaner version that is slightly off.
+
 ## 1.4.19
 
 - Each goal chat has a Remake map button, in the header and on the map itself. It builds that chat's map again and leaves the conversation where it is, so an older chat capped at 14 concepts can be mapped at full size.
