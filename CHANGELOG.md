@@ -4,7 +4,7 @@
 
 - Formulas render on the concept card, in the reasoning you wrote, in misconceptions, in observations, on the map chips, in the worksheet, in the capstone, and in the teaching plan. The same renderer as the chat does it. A slash you type yourself is still left as you typed it. Cards already saved pick this up after the update.
 - Difficulty is a Roman numeral, I through V. Reasoning steps are numbered the same way, and the worksheet uses the same numerals as the teaching plan.
-- While Axiom is working, the line says what it is doing. The raw trace sits behind The work.
+- While Axiom is working, bouncing dots sit beside a short line that says what it is doing: reading what you wrote, checking the step, working the example, or writing it in plain words. The raw trace sits behind The work. When the turn is finished and reasoning is hidden in settings, that line is gone.
 - If the calculator was open when you quit, it opens again next time. Closing the calculator itself does not bring it back.
 - The header no longer repeats Remake map. The button on the map stays.
 - The sidebar lists every chat, not only the newest 30, and Find a chat filters that list. A reply you have not sent yet is kept for that chat.
