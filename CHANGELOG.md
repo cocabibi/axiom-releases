@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.26
+
+- A map matches the goal. One skill, one worksheet, or one set of notes stays a short logical path. A neighboring topic the notes merely assume, such as trig graphs on a counting worksheet, stays off the map. A degree or several fields still has no ceiling. Remake map on a chat that came out far too big.
+
 ## 1.4.25
 
 - Clicking a multiple-choice answer such as -6 records that number. It no longer shows the dollar signs around it.
