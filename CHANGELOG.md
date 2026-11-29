@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.30
+
+- Axiom opens again. 1.4.29 could stop at startup because Windows rejected the new icon file. Opening no longer depends on that file.
+- The triforce is the program icon, so the window, the shortcut, and the taskbar use it. If a pin still shows the old mark, unpin it and pin Axiom once more.
+
 ## 1.4.29
 
 - Formulas render on the concept card, in the reasoning you wrote, in misconceptions, in observations, on the map chips, in the worksheet, in the capstone, and in the teaching plan. The same renderer as the chat does it. A slash you type yourself is still left as you typed it. Cards already saved pick this up after the update.
