@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.15
+
+- The window is on screen before the local server starts. 1.4.14 could start that server while Windows was still opening the program, and the window never appeared.
+
 ## 1.4.14
 
 - The window opens immediately. The desktop shortcut was using a different app id than the program, so Windows sat on that shortcut until it gave up. Start menu search launched the program directly, which is why that path felt instant.
