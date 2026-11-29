@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.4.22
+
+- A long chat no longer forgets once it passes 40 messages. Older turns are folded into a memory that keeps the facts, formulas, mistakes, and where you are. The last stretch stays word for word. A chat can keep going.
+- The header shows Memory once that folding has happened. Check for updates still installs this on its own if you are on 1.4.21.
+- Click the chat title to rename it. Latest jumps to the newest message. Copy copies the last explanation.
+- Dropping a file says "files", the reply box grows taller, and Stop responds sooner.
+- Archive and Delete stay visible in the sidebar. The calculator opens wider.
+
 ## 1.4.21
 
 - Teaching no longer has to fit a ten-second voice. A simple idea stays short. A hard idea, or a miss, is explained until the move is clear. The tone of Nova, Orin, Rook, or Pixel no longer overrides that.
