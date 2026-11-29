@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.11
+
+- The teaching plan lists only concepts that are still on the map. Blank rows are dropped, and the map sits at the top of the panel.
+- Answering a check continues when the current step is missing, instead of stopping on "Cannot read properties of undefined (reading 'kind')".
+
 ## 1.4.10
 
 - Goals and chats follow the Grok, ChatGPT, Claude, or Gemini account connected through MCP. Sign in to that same account on a laptop and the conversations are there.
