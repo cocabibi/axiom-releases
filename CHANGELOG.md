@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.24
+
+- A map no longer stops growing around 300 concepts. It keeps asking for the next batch until the goal is covered. One reply still holds about 40 concepts, because that is what fits in a single answer, and the chat shows the running count. Remake map on a chat that already stopped short.
+
 ## 1.4.23
 
 - Drag the edge of the left sidebar, or the edge of the map panel, to make it wider. The width is remembered on this computer.
