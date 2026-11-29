@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.23
+
+- Drag the edge of the left sidebar, or the edge of the map panel, to make it wider. The width is remembered on this computer.
+- Roman numerals in the teaching plan no longer run underneath the concept names. A long name truncates, and hovering it shows the full name. Goal and chat names in the sidebar do the same.
+
 ## 1.4.22
 
 - A long chat no longer forgets once it passes 40 messages. Older turns are folded into a memory that keeps the facts, formulas, mistakes, and where you are. The last stretch stays word for word. A chat can keep going.
