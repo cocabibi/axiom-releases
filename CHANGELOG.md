@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.18
+
+- The concept map is no longer capped at 14. A single skill stays small. A course is dozens of concepts. A degree, a doctorate, or several fields is mapped in batches, usually 100 to 250 checkable ideas, instead of a dozen headlines. A goal that was already mapped stays as it is until you start it again.
+- The TI-84 ROM, the programs saved on that calculator, and the built-in calculator are kept in your Axiom data folder. An update no longer sends you back to "load the ROM."
+
 ## 1.4.17
 
 - The window opens again. 1.4.16 crashed on load with "a client-side exception has occurred" because the formula helper was missing from the script that draws multiple-choice questions.
