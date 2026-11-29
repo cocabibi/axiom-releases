@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.25
+
+- Clicking a multiple-choice answer such as -6 records that number. It no longer shows the dollar signs around it.
+- A fraction bar is drawn thick enough to see, and it scales with the numbers. Fractions use the size that fits the line, so a 2 over a 3 no longer covers the bar. Roots, exponents and the other rules get the same room.
+
 ## 1.4.24
 
 - A map no longer stops growing around 300 concepts. It keeps asking for the next batch until the goal is covered. One reply still holds about 40 concepts, because that is what fits in a single answer, and the chat shows the running count. Remake map on a chat that already stopped short.

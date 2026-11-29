@@ -25,4 +25,4 @@ Goals and chats follow the Grok, ChatGPT, Claude, or Gemini account connected th
 
 A finished lesson step follows that same account: the current step, completed concepts, mastery, and new chat messages. A later save on one computer does not wipe a step the other computer already finished. Settings stay on each device.
 
-Latest release: https://github.com/cocabibi/axiom-releases/releases/tag/v1.4.24
+Latest release: https://github.com/cocabibi/axiom-releases/releases/tag/v1.4.25
