@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.28
+
+- Every formula renders. Dollar signs, a backslash in front of a dollar sign, `\frac`, `\dfrac`, roots, sums, limits, integrals, matrices, products, factorials, `n!/(n-r)!`, `dy/dx`, powers, and chemistry such as H₂O all show as math. A slash you type yourself is left as you typed it. Explanations already in a chat pick this up after the update.
+
 ## 1.4.27
 
 - Tutor math is forced into real notation. A product renders as \(5 \times 4 \times 3\), and division renders as a fraction, including \(n!/(n-r)!\). A slash you type yourself is left as you typed it.
