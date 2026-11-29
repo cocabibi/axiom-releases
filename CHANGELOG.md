@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.19
+
+- Each goal chat has a Remake map button, in the header and on the map itself. It builds that chat's map again and leaves the conversation where it is, so an older chat capped at 14 concepts can be mapped at full size.
+
 ## 1.4.18
 
 - The concept map is no longer capped at 14. A single skill stays small. A course is dozens of concepts. A degree, a doctorate, or several fields is mapped in batches, usually 100 to 250 checkable ideas, instead of a dozen headlines. A goal that was already mapped stays as it is until you start it again.
