@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.16
+
+- Formulas render as real notation: fractions, products, exponents, roots, subscripts, and binomials. A run of choices such as A) B) C) D) becomes separate choices, with the formula drawn in each one.
+- A tall formula no longer collides with the line under it.
+- The tutor is told to write LaTeX, one choice per line, and not to call a true formula "not allowed."
+
 ## 1.4.15
 
 - The window is on screen before the local server starts. 1.4.14 could start that server while Windows was still opening the program, and the window never appeared.
