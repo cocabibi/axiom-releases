@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.27
+
+- Tutor math is forced into real notation. A product renders as \(5 \times 4 \times 3\), and division renders as a fraction, including \(n!/(n-r)!\). A slash you type yourself is left as you typed it.
+
 ## 1.4.26
 
 - A map matches the goal. One skill, one worksheet, or one set of notes stays a short logical path. A neighboring topic the notes merely assume, such as trig graphs on a counting worksheet, stays off the map. A degree or several fields still has no ceiling. Remake map on a chat that came out far too big.
