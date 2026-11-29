@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.12
+
+- Explanations are complete sentences, with room to actually say the idea. The old cap was about 60 words, which was turning steps into fragments.
+- If a question does not make sense, or you ask for a different one, Axiom drops that story and asks a new one. It does not paste the same question back.
+
 ## 1.4.11
 
 - The teaching plan lists only concepts that are still on the map. Blank rows are dropped, and the map sits at the top of the panel.
