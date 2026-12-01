@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.4.37
+
+- Opening a lesson no longer starts a second lesson on top of the one already there, which was locking the window.
+- The lesson puts the bot on the left and the work on the right. Hide bot puts the bot away. Rewind steps back. Forward returns to where you are. Map opens the goal's map.
+- The lesson bar has the chat controls: files and images, a sketch, math symbols, and paste. A confidence slider sits under the choices.
+- The lesson list is centered, with New lesson. New goal asks whether you want the teacher or the normal chat.
+- Knowledge and the calculator sit at the bottom of the sidebar.
+- The calculator has Dim and a brightness slider for the whole screen. It stays clipped to the window without attaching in a way that freezes Axiom.
+
 ## 1.4.36
 
 - The lesson opens on the move you missed, or the goal you were already on. The line beside the bot is one sentence. The board sits under the bot.
