@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.36
+
+- The lesson opens on the move you missed, or the goal you were already on. The line beside the bot is one sentence. The board sits under the bot.
+- A figure draws itself, one stroke after another. A plot, a photo, and a 3D scene appear whole. Next, the last mark is missing and you put it back. A miss marks that part of the figure and is the first line the next time you open the lesson. A line in the drawer redraws its figure.
+- The calculator clips to the outside left of the window and moves with it. Right clips it to the other side. Window is the separate window.
+
 ## 1.4.35
 
 - Opening Axiom opens the lesson. Chat is the other way in, for a normal conversation.
