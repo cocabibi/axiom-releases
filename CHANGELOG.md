@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.41
+
+- The lesson list and the question are each one box. The box grows with the window and stays centered, with empty space around it.
+- The question, the choices, and the confidence sit in the middle of that box. The answer bar is the bottom edge of the box, so Back, Hide bot, Rewind, and Next stay on screen.
+
 ## 1.4.40
 
 - The calculator sits inside the window, on the left. Right moves it to the other side. Window is the only separate window, and it does not hold the app in place.
