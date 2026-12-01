@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.4.32
+
+- The Lesson button sits above Knowledge. It teaches one key point at a time from a goal you already have.
+- The mark everywhere, including startup, is the fractal triforce.
+- If a taskbar pin still shows the old mark, unpin it and pin Axiom once after this install.
+- The previous install could keep the old screen in cache. This build changes the script name so the new screen loads.
+
 ## 1.4.31
 
 - Startup shows the fractal triforce. The words are no longer the only thing on that screen.
