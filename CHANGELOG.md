@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.4.34
+
+- The lesson sits on the right. A short line sits beside the bot. A question, a picture, or a longer explanation sits under the bot.
+- The words fade in, one letter at a time, in a system font like the one on a Mac.
+- The chat bar stays in the lower third. Send types an answer. Next shows the next thing, and only when you press it.
+- Choices render as math. Pictures the teacher sends show in the lesson. The bot is the one already selected.
+
 ## 1.4.33
 
 - A lesson uses the bot you already picked. There is no style step.
