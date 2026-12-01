@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.39
+
+- The lesson list is one column, about the width of a card. New lesson and New goal sit together at the bottom of that column.
+- Every goal is in the list. The one you can continue is marked on its row.
+
 ## 1.4.38
 
 - The lesson list is a column in the center. The goal you can continue stays, and the other goals stay under it.
