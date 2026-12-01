@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.31
+
+- Startup shows the fractal triforce. The words are no longer the only thing on that screen.
+- The grey inside each triangle is a smaller triforce, and that smaller triforce is repeated inside those triangles.
+- Lesson sits above Knowledge. It teaches one key point at a time from a goal you already have.
+
 ## 1.4.30
 
 - Axiom opens again. 1.4.29 could stop at startup because Windows rejected the new icon file. Opening no longer depends on that file.
