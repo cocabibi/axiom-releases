@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.4.42
+
+- The lesson box keeps the same size and stays centered, without a border. It does not clip off the top of the window.
+- The bot is larger. A choice is only as wide as its answer. The answer line lines up with that column. Image, draw, and math sit under the line, outside it. Rewind, Forward, and Next sit on that same row.
+- Confidence sits above the thumb. The thumb is a small cloud, with no outline.
+- A question about a program shows the source under the question. Diagrams stay diagrams.
+- Knowledge stays open until you close it. Zooming the map does not scroll the page, and dragging it does not redraw every node.
+- The map control is a mark. The sidebar control opens the sidebar. This lesson opens the lines for the goal you are on.
+- A goal can be opened in chat, not only archived.
+- Deleting a chat while its map is still being built stops that build. The goal does not appear afterwards.
+- The calculator's own window keeps Left, Right, Window, Dim, and Close in a bar above the keys, and the calculator fits in the window. Inside the app the column is wide enough that the keys are not cut off.
+- New goal stays a white button.
+
 ## 1.4.41
 
 - The lesson list and the question are each one box. The box grows with the window and stays centered, with empty space around it.
