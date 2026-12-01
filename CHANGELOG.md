@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.4.43
+
+- The confidence mark is a soft circle, and it stays on the track.
+- Choices sit in two columns. The track and the answer line are the same width, centered under the question.
+- The side map is only the goal you have open. The steps are listed under it in Roman numerals.
+- The close mark on that panel actually closes it. The left sidebar has its own close mark.
+- A goal row shows how far you are, and Chat or Archive in words.
+- Naming a goal is a small panel, not a line floating in the black.
+- Dragging a goal's map no longer drags every topic you have ever learned.
+
 ## 1.4.42
 
 - The lesson box keeps the same size and stays centered, without a border. It does not clip off the top of the window.
