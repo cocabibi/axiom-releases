@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.4.40
+
+- The calculator sits inside the window, on the left. Right moves it to the other side. Window is the only separate window, and it does not hold the app in place.
+- Dim and the brightness slider sit in a short bar above the calculator, not on the keys.
+- New goal is the one way to start. It asks for the teacher or the normal chat.
+- The lesson answer bar stays a single line.
+
 ## 1.4.39
 
 - The lesson list is one column, about the width of a card. New lesson and New goal sit together at the bottom of that column.
