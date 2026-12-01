@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.4.33
+
+- A lesson uses the bot you already picked. There is no style step.
+- The question and the choices render as math, the same way chat does.
+- A choice question is answered by clicking a choice, or by pressing its letter. The big empty box is gone. Type your own answer on the line under the choices when you want to.
+- The title of the lesson is the step you are on.
+
 ## 1.4.32
 
 - The Lesson button sits above Knowledge. It teaches one key point at a time from a goal you already have.
