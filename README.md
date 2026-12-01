@@ -25,4 +25,14 @@ Goals and chats follow the Grok, ChatGPT, Claude, or Gemini account connected th
 
 A finished lesson step follows that same account: the current step, completed concepts, mastery, and new chat messages. A later save on one computer does not wipe a step the other computer already finished. Settings stay on each device.
 
-Latest release: https://github.com/cocabibi/axiom-releases/releases/tag/v1.4.43
+Latest release: https://github.com/cocabibi/axiom-releases/releases/tag/v1.4.44
+
+## School networks
+
+Model calls are already encrypted. A school filter still sees the host name, such as `api.x.ai` for Grok, and that name is what it blocks. Other models use their own hosts, so a block can depend on which model is selected.
+
+In Settings → Model, the School field takes an https address you control. Axiom sends the same encrypted call there, under `/h/` plus the real host. Leave the field empty at home.
+
+Sign in once on a network that can open the x.ai page. After that, token refresh and the lesson go through the relay. The relay can see the call, so it has to be yours.
+
+The worker to paste is [`school-relay/worker.js`](school-relay/worker.js). A private path in front of the address is fine: `https://your-relay.example.com/some-private-path`.

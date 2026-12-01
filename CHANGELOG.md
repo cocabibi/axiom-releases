@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.4.44
+
+- Model calls were already encrypted. A school filter blocks the host name it can still see. Grok uses api.x.ai and auth.x.ai. Other models use their own hosts.
+- Settings → Model has a School field. Paste an https relay you control and Axiom sends the same call there. Leave it empty at home.
+- Sign in once on a network that can open the x.ai page. After that, the saved account refreshes through the relay, and the lesson uses it too.
+- The worker to paste onto that address is school-relay/worker.js. The same file is in the install at resources/server/axiom-school-relay.js.
+
 ## 1.4.43
 
 - The confidence mark is a soft circle, and it stays on the track.
