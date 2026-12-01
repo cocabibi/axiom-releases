@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.35
+
+- Opening Axiom opens the lesson. Chat is the other way in, for a normal conversation.
+- When the teacher draws, the lesson shows it. A figure on the board, a plot, a photo of the real thing, or a 3D scene you can turn: a chip, a solid, a molecule, a shape.
+
 ## 1.4.34
 
 - The lesson sits on the right. A short line sits beside the bot. A question, a picture, or a longer explanation sits under the bot.
