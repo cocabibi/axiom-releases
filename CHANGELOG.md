@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.4.38
+
+- The lesson list is a column in the center. The goal you can continue stays, and the other goals stay under it.
+- A file or a sketch sends when the line is empty.
+- A question already on the screen is not asked again. A later step can still start.
+- Rewind and Forward sit with Next. Hide bot and Map stay in the header.
+- The confidence track runs from red to green.
+
 ## 1.4.37
 
 - Opening a lesson no longer starts a second lesson on top of the one already there, which was locking the window.
