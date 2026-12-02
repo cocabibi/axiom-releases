@@ -35,6 +35,7 @@ export function TopBar() {
       )}
       <button
         onClick={() => setView("progress")}
+        data-tour="streak"
         className="no-drag inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 font-bold hover:bg-hover"
         title={streak ? `${streak} day streak${doneToday ? " (today done)" : " (learn today to keep it)"}` : "Start a streak today"}
       >

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Check, Cpu, Eye, EyeOff, GraduationCap, Info, Loader2, RefreshCw, Cloud, Wrench, LogIn, LogOut, Download, FolderOpen, AlertTriangle, Plug } from "lucide-react";
+import { Check, Cpu, Eye, EyeOff, GraduationCap, Info, Loader2, RefreshCw, Cloud, Wrench, LogIn, LogOut, Download, FolderOpen, AlertTriangle, Plug, Repeat, X } from "lucide-react";
 import type { AccountInfo, Provider } from "@shared/types";
 import { PROVIDER_PRESETS, accountOf } from "@shared/defaults";
 import { DEFAULT_PROMPTS, PROMPT_INFO, type PromptKey } from "@shared/prompts";
@@ -8,6 +8,7 @@ import { getJson, sendJson } from "@/lib/api";
 import { ask, errorText } from "@/lib/ai";
 import { syncNow, useSyncStatus } from "@/lib/sync";
 import { openFeedback } from "@/lib/feedback";
+import { checkVoice } from "@/lib/voice";
 import { Button, Card, Field, Modal, Segmented, Switch, inputCls, Pill, Spinner } from "@/components/ui";
 import { cx, timeAgo } from "@/lib/util";
 
@@ -119,24 +120,45 @@ function ModelTab() {
     useStore.getState().toast({ text: `Using ${ACCOUNT_META[a.id]?.label ?? a.name}.`, tone: "good" });
   };
 
-  const signIn = async (id: string, action: "sign_in" | "sign_out") => {
+  const call = async (id: string, action: "sign_in" | "sign_out") => {
+    const r = await sendJson<{ error?: string; message?: string }>("/api/accounts", "POST", { action, account: id });
+    if (r.error) throw new Error(r.error);
+    return r;
+  };
+
+  /** Polls until the account reaches the wanted state (sign-in finishes in a browser or terminal). */
+  const waitFor = async (id: string, signedIn: boolean, tries: number) => {
+    for (let i = 0; i < tries; i++) {
+      await new Promise((res) => setTimeout(res, i ? 3000 : 500));
+      const list = await getJson<{ accounts: AccountInfo[] }>("/api/accounts?refresh=1");
+      setAccounts(list.accounts);
+      if (!!list.accounts.find((x) => x.id === id)?.signedIn === signedIn) return true;
+    }
+    return false;
+  };
+
+  const signIn = async (id: string, action: "sign_in" | "sign_out" | "switch") => {
+    const name = ACCOUNT_META[id]?.label ?? id;
     setSigning(id);
     try {
-      const r = await sendJson<{ error?: string; message?: string }>("/api/accounts", "POST", { action, account: id });
-      if (r.error) useStore.getState().toast({ text: r.error, tone: "bad" });
-      else if (r.message) useStore.getState().toast({ text: r.message });
-      // Sign-in finishes in the browser or a terminal; poll for a bit.
-      for (let i = 0; i < (action === "sign_in" ? 20 : 1); i++) {
-        await new Promise((res) => setTimeout(res, i ? 3000 : 500));
-        const list = await getJson<{ accounts: AccountInfo[] }>("/api/accounts?refresh=1");
-        setAccounts(list.accounts);
-        const a = list.accounts.find((x) => x.id === id);
-        if (action === "sign_in" ? a?.signedIn : !a?.signedIn) break;
+      if (action !== "sign_in") {
+        await call(id, "sign_out");
+        await waitFor(id, false, 1);
+        if (action === "sign_out") useStore.getState().toast({ text: `Signed out of ${name}.` });
+      }
+      if (action !== "sign_out") {
+        const r = await call(id, "sign_in");
+        useStore.getState().toast({
+          text: action === "switch" ? `Sign in with the other ${name} account. If the browser signs you straight back in, sign out of ${name} on that website first.` : (r.message ?? `Finish signing in to ${name}.`),
+        });
+        await waitFor(id, true, 40);
       }
     } catch (e) {
       useStore.getState().toast({ text: errorText(e), tone: "bad" });
     } finally {
       setSigning(null);
+      // Grok's voice depends on the Grok sign-in.
+      if (id === "grok") void checkVoice(true);
     }
   };
 
@@ -202,11 +224,12 @@ function ModelTab() {
                       <Button size="sm" variant={active ? "soft" : "primary"} disabled={active} onClick={() => useAccount(a)}>
                         {active ? <Check size={14} /> : <Plug size={14} />} {active ? "Using" : "Use"}
                       </Button>
-                      {id === "grok" && (
-                        <Button size="sm" variant="ghost" disabled={!!signing} onClick={() => void signIn(id, "sign_out")}>
-                          <LogOut size={14} /> Sign out
-                        </Button>
-                      )}
+                      <Button size="sm" variant="ghost" disabled={!!signing} onClick={() => void signIn(id, "switch")}>
+                        <Repeat size={14} /> Switch account
+                      </Button>
+                      <Button size="sm" variant="ghost" disabled={!!signing} onClick={() => void signIn(id, "sign_out")}>
+                        <LogOut size={14} /> Sign out
+                      </Button>
                     </>
                   ) : (
                     <Button size="sm" variant="primary" disabled={!!signing || !accounts} onClick={() => void signIn(id, "sign_in")}>
@@ -337,10 +360,22 @@ function ModelTab() {
             <div className="mb-2 text-sm font-semibold text-dim">Recently used</div>
             <div className="flex flex-wrap gap-2">
               {saved.map((p, i) => (
-                <Button key={i} size="sm" variant="outline" onClick={() => setProvider(p)}>
-                  {p.label}
-                  {p.model ? ` · ${p.model}` : ""}
-                </Button>
+                <span key={i} className="inline-flex items-center">
+                  <Button size="sm" variant="outline" className="rounded-r-none border-r-0" onClick={() => setProvider(p)}>
+                    {p.label}
+                    {p.model ? ` · ${p.model}` : ""}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="rounded-l-none px-2"
+                    aria-label={`Forget ${p.label}`}
+                    title={p.apiKey ? "Forget this provider and its key" : "Forget this provider"}
+                    onClick={() => mutate(["settings"], (d) => void d.settings.settings.savedProviders.splice(i, 1))}
+                  >
+                    <X size={13} />
+                  </Button>
+                </span>
               ))}
             </div>
           </div>
@@ -628,7 +663,10 @@ function SyncTab() {
 
   return (
     <>
-      <Section title="Sync across computers" desc="Goals, progress and chats follow you through OneDrive, Dropbox, Google Drive, or your signed-in AI account. Settings and keys stay on this device.">
+      <Section
+        title="Sync across computers"
+        desc="Goals, progress, chats, your bot and your preferences follow you through OneDrive, Dropbox, Google Drive, or your signed-in AI account. API keys, sign-ins and the model you picked stay on each computer."
+      >
         <Card className="space-y-4 p-5">
           <div className="flex items-center gap-4">
             <div className="min-w-0 flex-1">
@@ -809,14 +847,68 @@ function AboutTab() {
           )}
         </Card>
       </Section>
+      <Section title="Quick tour" desc="See where everything is again.">
+        <Button
+          onClick={() => {
+            useStore.getState().mutate(["settings"], (d) => void (d.settings.settings.toured = false));
+            useStore.getState().setView("learn");
+          }}
+        >
+          Show the tour
+        </Button>
+      </Section>
       <FeedbackSection />
       <Section title="Credits">
         <div className="space-y-2 text-sm text-dim">
           <p>Teaching method: LearnHarness (probe, plan, one step at a time).</p>
-          <p>TI-84 Plus CE emulator core: hunterchen7/ti84ce (MIT). Bring your own ROM; CEmu's ROM dumper (GPL-3.0) is included.</p>
-          <p>Spaced repetition: FSRS via ts-fsrs. Math: KaTeX. Diagrams: Mermaid. PDFs: pdf.js.</p>
+          <p>TI-84 Plus CE emulator core: hunterchen7/ti84ce (MIT). Bring your own ROM; none is included. CEmu's ROM dumper (GPL-3.0, source at github.com/CE-Programming/CEmu) is included unmodified.</p>
+          <p>Spaced repetition: FSRS via ts-fsrs. Math: KaTeX. Diagrams: Mermaid. PDFs: pdf.js. 3D: three.js. Font: Geist (SIL Open Font License).</p>
+          <p>Photos come from Wikimedia Commons with their authors and licenses shown under each one. Simulations are by PhET Interactive Simulations, University of Colorado Boulder (CC BY 4.0).</p>
+          <Licenses />
         </div>
       </Section>
+      <Section title="Legal">
+        <div className="space-y-2 text-sm text-dim">
+          <p>Axiom is free, open-source software provided as is, without any warranty.</p>
+          <p>AI tutors can make mistakes. Double-check anything important, and follow your school's rules on using AI.</p>
+          <p>
+            Axiom is an independent project. It isn't affiliated with or endorsed by xAI, OpenAI, Anthropic, Google or Texas Instruments. Grok, ChatGPT, Claude, Gemini and TI-84 Plus CE are trademarks of their owners and are named only to say what Axiom works with. When you sign in with one of these accounts, that provider's own terms apply to how you use it.
+          </p>
+          <p>
+            Privacy: Axiom has no servers and collects nothing. See the{" "}
+            <a className="text-accent-2 hover:underline" href="https://github.com/cocabibi/axiom-releases/blob/main/PRIVACY.md" target="_blank" rel="noreferrer">
+              privacy policy
+            </a>
+            .
+          </p>
+        </div>
+      </Section>
+    </>
+  );
+}
+
+/** The licenses of the open-source software inside Axiom. */
+function Licenses() {
+  const [text, setText] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button
+        className="font-semibold text-accent-2 hover:underline"
+        onClick={() => {
+          setOpen(true);
+          if (text === null)
+            fetch("/THIRD_PARTY_NOTICES.txt")
+              .then((r) => r.text())
+              .then(setText)
+              .catch(() => setText("Couldn't load the license list."));
+        }}
+      >
+        Open-source licenses
+      </button>
+      <Modal open={open} onClose={() => setOpen(false)} title="Open-source licenses">
+        <pre className="max-h-[60vh] overflow-auto whitespace-pre-wrap break-words font-mono text-xs leading-relaxed text-dim">{text ?? "Loading…"}</pre>
+      </Modal>
     </>
   );
 }

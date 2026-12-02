@@ -6,10 +6,11 @@ import { cx } from "@/lib/util";
 import { Logo } from "./Logo";
 import { Bot } from "./Bot";
 
-function NavItem({ icon, label, active, onClick, badge, collapsed }: { icon: ReactNode; label: string; active?: boolean; onClick: () => void; badge?: ReactNode; collapsed: boolean }) {
+function NavItem({ icon, label, active, onClick, badge, collapsed, tour }: { icon: ReactNode; label: string; active?: boolean; onClick: () => void; badge?: ReactNode; collapsed: boolean; tour?: string }) {
   return (
     <button
       onClick={onClick}
+      data-tour={tour}
       title={collapsed ? label : undefined}
       aria-current={active ? "page" : undefined}
       className={cx(
@@ -53,12 +54,12 @@ export function Sidebar() {
       </div>
       <nav className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-3 py-2">
         {items.map((it) => (
-          <NavItem key={it.id} {...it} active={view === it.id} collapsed={collapsed} onClick={() => setView(it.id)} />
+          <NavItem key={it.id} {...it} tour={it.id} active={view === it.id} collapsed={collapsed} onClick={() => setView(it.id)} />
         ))}
       </nav>
       <div className="flex flex-col gap-1 border-t border-line-soft px-3 py-3">
         <NavItem collapsed={collapsed} icon={<Calculator size={20} />} label="Calculator" active={calcOpen} onClick={() => set({ calcOpen: !calcOpen })} />
-        <NavItem collapsed={collapsed} icon={<Settings size={20} />} label="Settings" active={view === "settings"} onClick={() => setView("settings")} />
+        <NavItem collapsed={collapsed} tour="settings" icon={<Settings size={20} />} label="Settings" active={view === "settings"} onClick={() => setView("settings")} />
         <NavItem
           collapsed={collapsed}
           icon={collapsed ? <PanelLeftOpen size={20} /> : <PanelLeftClose size={20} />}

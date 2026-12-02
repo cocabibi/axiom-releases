@@ -183,6 +183,26 @@ export interface CompanionTraits {
   formality: number;
 }
 
+/**
+ * The learner's adjustments to one accessory, on top of where it sits by default:
+ * a move along each axis, a size (and optional stretch per axis), and a turn
+ * around each axis in radians.
+ */
+export interface ItemFit {
+  x: number;
+  y: number;
+  z: number;
+  s: number;
+  sx: number;
+  sy: number;
+  sz: number;
+  rx: number;
+  ry: number;
+  rz: number;
+}
+
+export type ItemSlot = "head" | "face" | "extra";
+
 /** How the 3D companion looks beyond its body color and shape. */
 export interface CompanionLook {
   /** Proportions along each axis (width, height, depth), 0.7 to 1.4. */
@@ -200,6 +220,8 @@ export interface CompanionLook {
   faceColor: string;
   extra: string;
   extraColor: string;
+  /** Per-slot adjustments. Reset whenever the item in that slot changes. */
+  fit: Record<ItemSlot, ItemFit>;
 }
 
 export interface Companion {
@@ -214,6 +236,17 @@ export interface Companion {
   traits: CompanionTraits;
   emoji: boolean;
   catchphrase: string;
+  /** Grok voice id (eve, ara, rex, ...). */
+  voice: string;
+}
+
+export interface VoiceSettings {
+  /** "grok" uses xAI's voices when an xAI key or Grok sign-in is available; "system" uses the computer's voices. */
+  engine: "grok" | "system" | "off";
+  /** Read chat replies aloud as they arrive. */
+  replies: boolean;
+  /** Say feedback out loud during lessons. */
+  lessons: boolean;
 }
 
 export interface Settings {
@@ -228,8 +261,16 @@ export interface Settings {
   sound: boolean;
   reducedMotion: boolean;
   onboarded: boolean;
+  /** The guided tour after first setup has been shown. */
+  toured?: boolean;
   relay?: string;
   syncEnabled: boolean;
+  voice: VoiceSettings;
+  textScale?: number;
+  highContrast?: boolean;
+  speechRate?: number;
+  /** When a preference that syncs across devices last changed (ms). */
+  prefsUpdatedAt?: number;
   [k: string]: unknown;
 }
 

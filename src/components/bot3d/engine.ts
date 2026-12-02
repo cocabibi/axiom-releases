@@ -5,9 +5,13 @@
 //
 // The look is flat: every part is one solid, unlit color (no lights, shine, glow
 // or shadows). Shape and motion carry the 3D feel.
+//
+// Accessories are placed by measuring the body with rays, so a hat rests on top
+// of any shape, glasses sit on any face, and a tie follows the curve of the body.
+// They never inherit the body's stretch, so nothing gets squashed.
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import type { CompanionLook } from "@shared/types";
+import type { CompanionLook, ItemFit } from "@shared/types";
 
 export type Mood = "idle" | "happy" | "sad" | "think" | "wow" | "talk";
 
@@ -64,16 +68,52 @@ export const webglAvailable = () => init();
 // ---------------- shared resources ----------------
 
 const geoCache = new Map<string, THREE.BufferGeometry>();
+const shared = new WeakSet<THREE.BufferGeometry>();
 function geo(key: string, make: () => THREE.BufferGeometry) {
   let g = geoCache.get(key);
   if (!g) {
     g = make();
     geoCache.set(key, g);
+    shared.add(g);
   }
   return g;
 }
 
+/** Frees geometry made for one bot (draped or measured shapes); shared shapes stay cached. */
+function release(o: THREE.Object3D) {
+  o.traverse((x) => {
+    const g = (x as THREE.Mesh).geometry;
+    if (g && !shared.has(g)) g.dispose();
+  });
+}
+
 const flat = (color: THREE.ColorRepresentation) => new THREE.MeshBasicMaterial({ color });
+
+/**
+ * Accessory material: flat and double-sided, and drawn a hair toward the camera.
+ * Where an accessory rests on the body, the body can't poke through it; the body
+ * still hides anything that is really behind it.
+ */
+const ITEM_BIAS = 0.06;
+function itemMat(color: THREE.ColorRepresentation) {
+  const m = new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide });
+  m.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader.replace(
+      "#include <project_vertex>",
+      `#include <project_vertex>
+      gl_Position = projectionMatrix * vec4( mvPosition.xyz * ( 1.0 - ${ITEM_BIAS.toFixed(3)} / max( length( mvPosition.xyz ), 0.5 ) ), 1.0 );`,
+    );
+  };
+  m.customProgramCacheKey = () => "axiom-item";
+  return m;
+}
+
+/** A second tone for an accessory's details: deeper for light colors, lighter for dark ones. */
+function detailOf(c: THREE.Color, out: THREE.Color) {
+  const hsl = { h: 0, s: 0, l: 0 };
+  c.getHSL(hsl);
+  out.setHSL(hsl.h, hsl.s, hsl.l > 0.42 ? hsl.l * 0.66 : Math.min(0.9, hsl.l * 1.7 + 0.16));
+}
 
 function roundedRect(w: number, h: number, r: number) {
   const s = new THREE.Shape();
@@ -108,10 +148,42 @@ function star(points: number, outer: number, inner: number) {
   return polygon(pts);
 }
 
-/** A thin solid from a flat outline, so accessories read from the side too. */
-const slab = (shape: THREE.Shape, depth = 0.05) => {
-  const g = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: 16 });
+/** The same outline with points every `step`, so a draped slab bends smoothly. */
+function dense(shape: THREE.Shape, step = 0.025) {
+  const n = Math.max(12, Math.ceil(shape.getLength() / step));
+  return new THREE.Shape(shape.getSpacedPoints(n));
+}
+
+/** A solid from a flat outline, with softly rounded edges. */
+function slab(shape: THREE.Shape, depth = 0.05, bevel = 0.008) {
+  const g = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 2, curveSegments: 20 });
   g.translate(0, 0, -depth / 2);
+  return g;
+}
+
+/** A tube whose radius shrinks from r0 to r1 along the curve (horns, wizard hats). */
+function taperTube(curve: THREE.Curve<THREE.Vector3>, r0: number, r1: number, seg = 28, radial = 20) {
+  const g = new THREE.TubeGeometry(curve, seg, 1, radial, false);
+  const pos = g.attributes.position;
+  const v = new THREE.Vector3();
+  const c = new THREE.Vector3();
+  for (let i = 0; i <= seg; i++) {
+    curve.getPointAt(i / seg, c);
+    const t = i / seg;
+    const r = r0 + (r1 - r0) * Math.pow(t, 0.9);
+    for (let j = 0; j <= radial; j++) {
+      const k = i * (radial + 1) + j;
+      v.fromBufferAttribute(pos, k).sub(c).multiplyScalar(r).add(c);
+      pos.setXYZ(k, v.x, v.y, v.z);
+    }
+  }
+  pos.needsUpdate = true;
+  return g;
+}
+
+const dome = (r: number, flatten = 1) => {
+  const g = new THREE.SphereGeometry(r, 40, 20, 0, Math.PI * 2, 0, Math.PI / 2);
+  if (flatten !== 1) g.scale(1, flatten, 1);
   return g;
 };
 
@@ -119,9 +191,13 @@ const EXTRUDE = { depth: 0.7, bevelEnabled: true, bevelThickness: 0.28, bevelSiz
 
 interface BodySpec {
   body: THREE.BufferGeometry;
+  /** A lighter copy of the body used only for measuring. */
+  probe: THREE.BufferGeometry;
   /** front surface depth at the face, and the face centre */
   faceZ: number;
   faceY: number;
+  /** half the visor's height */
+  visorHalf: number;
   visor: THREE.BufferGeometry;
   curved: boolean;
   ring: boolean;
@@ -129,63 +205,80 @@ interface BodySpec {
 
 function bodySpec(shape: string): BodySpec {
   switch (shape) {
-    case "cube":
+    case "cube": {
+      const body = geo("cube", () => new RoundedBoxGeometry(1.75, 1.6, 1.5, 6, 0.42));
       return {
-        body: geo("cube", () => new RoundedBoxGeometry(1.75, 1.6, 1.5, 6, 0.42)),
+        body,
+        probe: geo("cube-probe", () => new RoundedBoxGeometry(1.75, 1.6, 1.5, 4, 0.42)),
         faceZ: 0.75,
         faceY: 0.02,
+        visorHalf: 0.39,
         visor: geo("visor-rect", () => new THREE.ShapeGeometry(roundedRect(1.3, 0.78, 0.3), 16)),
         curved: false,
         ring: false,
       };
-    case "prism":
+    }
+    case "prism": {
+      const body = geo("prism", () => {
+        const g = new THREE.ExtrudeGeometry(polygon([[0, 1.25], [-1.2, -0.85], [1.2, -0.85]]), EXTRUDE);
+        g.center();
+        g.translate(0, -0.1, 0);
+        return g;
+      });
       return {
-        body: geo("prism", () => {
-          const g = new THREE.ExtrudeGeometry(polygon([[0, 1.25], [-1.2, -0.85], [1.2, -0.85]]), EXTRUDE);
-          g.center();
-          g.translate(0, -0.1, 0);
-          return g;
-        }),
+        body,
+        probe: body,
         faceZ: EXTRUDE.depth / 2 + EXTRUDE.bevelThickness,
         faceY: -0.32,
+        visorHalf: 0.28,
         visor: geo("visor-small", () => new THREE.ShapeGeometry(roundedRect(1.05, 0.56, 0.26), 16)),
         curved: false,
         ring: false,
       };
+    }
     case "bolt": {
       const pts: Array<[number, number]> = [];
       for (let i = 0; i < 6; i++) pts.push([Math.cos((i * Math.PI) / 3 + Math.PI / 6) * 1.12, Math.sin((i * Math.PI) / 3 + Math.PI / 6) * 1.12]);
+      const body = geo("hex", () => {
+        const g = new THREE.ExtrudeGeometry(polygon(pts), EXTRUDE);
+        g.center();
+        return g;
+      });
       return {
-        body: geo("hex", () => {
-          const g = new THREE.ExtrudeGeometry(polygon(pts), EXTRUDE);
-          g.center();
-          return g;
-        }),
+        body,
+        probe: body,
         faceZ: EXTRUDE.depth / 2 + EXTRUDE.bevelThickness,
         faceY: 0,
+        visorHalf: 0.34,
         visor: geo("visor-rect-s", () => new THREE.ShapeGeometry(roundedRect(1.2, 0.68, 0.3), 16)),
         curved: false,
         ring: false,
       };
     }
-    case "spark":
+    case "spark": {
+      const body = geo("spark", () => {
+        const g = new THREE.ExtrudeGeometry(star(4, 1.35, 0.62), { ...EXTRUDE, bevelSize: 0.16 });
+        g.center();
+        return g;
+      });
       return {
-        body: geo("spark", () => {
-          const g = new THREE.ExtrudeGeometry(star(4, 1.35, 0.62), { ...EXTRUDE, bevelSize: 0.16 });
-          g.center();
-          return g;
-        }),
+        body,
+        probe: body,
         faceZ: EXTRUDE.depth / 2 + EXTRUDE.bevelThickness,
         faceY: 0,
+        visorHalf: 0.28,
         visor: geo("visor-small", () => new THREE.ShapeGeometry(roundedRect(1.05, 0.56, 0.26), 16)),
         curved: false,
         ring: false,
       };
+    }
     case "ring":
       return {
         body: geo("sphere-s", () => new THREE.SphereGeometry(0.92, 64, 48)),
+        probe: geo("sphere-s-probe", () => new THREE.SphereGeometry(0.92, 32, 24)),
         faceZ: 0.92,
         faceY: 0,
+        visorHalf: 0.34,
         visor: geo("cap-s", () => new THREE.SphereGeometry(0.935, 48, 24, Math.PI / 2 - 0.7, 1.4, Math.PI / 2 - 0.38, 0.76)),
         curved: true,
         ring: true,
@@ -193,8 +286,10 @@ function bodySpec(shape: string): BodySpec {
     default:
       return {
         body: geo("sphere", () => new THREE.SphereGeometry(1, 64, 48)),
+        probe: geo("sphere-probe", () => new THREE.SphereGeometry(1, 32, 24)),
         faceZ: 1,
         faceY: 0,
+        visorHalf: 0.39,
         visor: geo("cap", () => new THREE.SphereGeometry(1.015, 48, 24, Math.PI / 2 - 0.72, 1.44, Math.PI / 2 - 0.4, 0.8)),
         curved: true,
         ring: false,
@@ -203,37 +298,171 @@ function bodySpec(shape: string): BodySpec {
 }
 
 // ---------------- measuring a body ----------------
-// Accessories are placed by casting rays at the body, so a hat sits on top of
-// any shape and glasses sit on any face without hand-tuned numbers per shape.
+
+interface Hit {
+  p: THREE.Vector3;
+  n: THREE.Vector3;
+}
 
 const ray = new THREE.Raycaster();
 const probe = new THREE.Mesh(undefined, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
-const hitCache = new Map<string, number>();
+const q = (n: number) => Math.round(n * 200) / 200;
 
-function cast(g: THREE.BufferGeometry, key: string, origin: [number, number, number], dir: [number, number, number], axis: "x" | "y" | "z", fallback: number) {
-  const k = `${key}|${origin.join(",")}|${dir.join(",")}`;
-  const cached = hitCache.get(k);
-  if (cached !== undefined) return cached;
-  probe.geometry = g;
-  probe.updateMatrixWorld();
-  ray.set(new THREE.Vector3(...origin), new THREE.Vector3(...dir));
-  const hit = ray.intersectObject(probe, false)[0];
-  const v = hit ? hit.point[axis] : fallback;
-  hitCache.set(k, v);
-  return v;
+/** Answers questions about one body shape at one set of proportions, in the body's own (stretched) space. */
+class Measure {
+  private hits = new Map<string, Hit | null>();
+  private memo = new Map<string, number>();
+  constructor(
+    readonly s: BodySpec,
+    readonly scale: THREE.Vector3,
+  ) {}
+
+  hit(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number): Hit | null {
+    const k = `${q(ox)},${q(oy)},${q(oz)},${q(dx)},${q(dy)},${q(dz)}`;
+    if (this.hits.has(k)) return this.hits.get(k)!;
+    probe.geometry = this.s.probe;
+    probe.scale.copy(this.scale);
+    probe.updateMatrixWorld(true);
+    const dir = new THREE.Vector3(dx, dy, dz).normalize();
+    ray.set(new THREE.Vector3(ox, oy, oz), dir);
+    const h = ray.intersectObject(probe, false)[0];
+    let out: Hit | null = null;
+    if (h) {
+      const n = h.face ? h.face.normal.clone() : dir.clone().negate();
+      n.set(n.x / this.scale.x, n.y / this.scale.y, n.z / this.scale.z).normalize();
+      if (n.dot(dir) > 0) n.negate();
+      out = { p: h.point.clone(), n };
+    }
+    this.hits.set(k, out);
+    return out;
+  }
+
+  private remember(k: string, f: () => number) {
+    let v = this.memo.get(k);
+    if (v === undefined) {
+      v = f();
+      this.memo.set(k, v);
+    }
+    return v;
+  }
+
+  top(x = 0) {
+    return this.hit(x, 8, 0, 0, -1, 0)?.p.y ?? this.scale.y;
+  }
+  centerY() {
+    const g = this.s.body;
+    if (!g.boundingBox) g.computeBoundingBox();
+    return ((g.boundingBox!.min.y + g.boundingBox!.max.y) / 2) * this.scale.y;
+  }
+  bottom() {
+    return this.hit(0, -8, 0, 0, 1, 0)?.p.y ?? -this.scale.y;
+  }
+  side(y: number) {
+    return this.hit(8, y, 0, -1, 0, 0)?.p.x ?? 0;
+  }
+  front(x: number, y: number): Hit {
+    return this.hit(x, y, 8, 0, 0, -1) ?? { p: new THREE.Vector3(x, y, this.s.faceZ * this.scale.z), n: new THREE.Vector3(0, 0, 1) };
+  }
+  frontZ(x: number, y: number) {
+    return this.front(x, y).p.z;
+  }
+  /** Horizontal hit at height y, coming from angle phi (0 is straight ahead, PI/2 is the right side). */
+  around(y: number, phi: number) {
+    return this.hit(Math.sin(phi) * 8, y, Math.cos(phi) * 8, -Math.sin(phi), 0, -Math.cos(phi));
+  }
+
+  /** How far the body reaches from its vertical axis at height y (widest direction). */
+  radius(y: number) {
+    return this.remember(`r${q(y)}`, () => {
+      let best = 0;
+      for (let k = 0; k < 12; k++) {
+        const a = (k * Math.PI) / 6;
+        const h = this.hit(Math.cos(a) * 8, y, Math.sin(a) * 8, -Math.cos(a), 0, -Math.sin(a));
+        if (h) best = Math.max(best, Math.hypot(h.p.x, h.p.z));
+      }
+      return best;
+    });
+  }
+
+  /**
+   * Where a hat's opening sits: as low as it can go while the body above the
+   * opening stays inside the hat (`inside(h)` is the hat's inner radius h above
+   * the opening), stopping as soon as the rim rests on the body.
+   */
+  seat(rim: number, inside: (h: number) => number, id: string) {
+    return this.remember(`seat${id}${q(rim)}`, () => {
+      const top = this.top();
+      let best = top;
+      for (let d = 0.01; d <= 0.8; d += 0.01) {
+        const y0 = top - d;
+        let fits = true;
+        for (let h = 0.01; h <= d + 1e-6; h += 0.02) {
+          if (this.radius(y0 + h) > inside(h) + 0.025) {
+            fits = false;
+            break;
+          }
+        }
+        if (!fits) break;
+        best = y0;
+        if (this.radius(y0) >= rim * 0.97) break;
+      }
+      return best;
+    });
+  }
 }
 
-const r2 = (n: number) => Math.round(n * 100) / 100;
-const topAt = (s: BodySpec, key: string, x = 0) => cast(s.body, key, [r2(x), 5, 0], [0, -1, 0], "y", 1);
-const bottomOf = (s: BodySpec, key: string) => cast(s.body, key, [0, -5, 0], [0, 1, 0], "y", -1);
-const sideAt = (s: BodySpec, key: string, y: number) => cast(s.body, key, [5, r2(y), 0], [-1, 0, 0], "x", 1);
-const frontAt = (s: BodySpec, key: string, x: number, y: number) => cast(s.body, key, [r2(x), r2(y), 5], [0, 0, -1], "z", s.faceZ);
+const measures = new Map<string, Measure>();
+function measureFor(shape: string, s: BodySpec, sx: number, sy: number, sz: number) {
+  const key = `${shape}|${sx.toFixed(2)}|${sy.toFixed(2)}|${sz.toFixed(2)}`;
+  let m = measures.get(key);
+  if (!m) {
+    if (measures.size > 48) measures.clear();
+    m = new Measure(s, new THREE.Vector3(sx, sy, sz));
+    measures.set(key, m);
+  }
+  return m;
+}
+
+// ---------------- the face ----------------
+
+/** Where the face features go, in the body's stretched space. */
+interface FaceLayout {
+  fy: number;
+  eyeX: number;
+  eyeY: number;
+  mouthY: number;
+  /** how far eyes and mouth sit above the body surface */
+  lift: number;
+  k: number;
+}
+
+function faceLayout(s: BodySpec, scale: THREE.Vector3, mustache: boolean): FaceLayout {
+  const k = Math.min(1, scale.y);
+  const fy = s.faceY * scale.y;
+  return {
+    fy,
+    eyeX: 0.24,
+    eyeY: fy + 0.04 * k,
+    mouthY: fy - (mustache ? 0.24 : 0.17) * k,
+    lift: s.curved ? 0.015 * scale.z + 0.016 : 0.004 * scale.z + 0.016,
+    k,
+  };
+}
 
 // ---------------- accessories ----------------
 
 interface Mats {
-  item: THREE.MeshBasicMaterial;
-  trim: THREE.MeshBasicMaterial;
+  main: THREE.Material;
+  detail: THREE.Material;
+  trim: THREE.Material;
+}
+
+interface Placed {
+  /** The point the item is attached at; moves, turns and sizing happen around it. */
+  anchor: THREE.Vector3;
+  content: THREE.Object3D;
+  /** Part that wiggles with the antenna animation. */
+  wiggle?: THREE.Object3D;
 }
 
 function mesh(g: THREE.BufferGeometry, m: THREE.Material, x = 0, y = 0, z = 0) {
@@ -242,36 +471,59 @@ function mesh(g: THREE.BufferGeometry, m: THREE.Material, x = 0, y = 0, z = 0) {
   return o;
 }
 
-const dome = (r: number) => new THREE.SphereGeometry(r, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2);
+/** Turns an object so its +z faces along `n`. */
+function face(o: THREE.Object3D, n: THREE.Vector3) {
+  o.rotation.set(-Math.asin(Math.max(-1, Math.min(1, n.y))), Math.atan2(n.x, n.z), 0, "YXZ");
+  return o;
+}
 
 /**
- * The outline of the upper half of the body around (0, cy), as a convex hull
- * pushed out by `margin`. Headphone bands follow it, so they clear any shape.
+ * Lays a flat item over the front of the body like a sticker with thickness:
+ * every vertex keeps its height above the surface, so it follows the curve.
  */
-function upperHull(s: BodySpec, key: string, cy: number, margin: number): THREE.Vector3[] {
+function drape(g: THREE.BufferGeometry, m: Measure, ax: number, ay: number, lift: number) {
+  const out = g.clone();
+  const pos = out.attributes.position;
+  const az = m.frontZ(ax, ay);
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const hit = m.hit(ax + x, ay + y, 8, 0, 0, -1);
+    const sz = hit ? hit.p.z : az;
+    pos.setZ(i, sz - az + lift + pos.getZ(i));
+  }
+  pos.needsUpdate = true;
+  out.computeBoundingBox();
+  out.computeBoundingSphere();
+  return out;
+}
+
+/** Where a hat sits: the opening's centre, after the learner's size change. */
+function hatAnchor(m: Measure, fit: ItemFit, rim: number, inside: (h: number) => number, id: string) {
+  const r = Math.min(fit.sx, fit.sz) * fit.s;
+  const hy = fit.sy * fit.s;
+  return new THREE.Vector3(0, m.seat(rim * r, (h) => inside(h / hy) * r, `${id}${r.toFixed(2)}${hy.toFixed(2)}`), 0);
+}
+
+const domeInside = (r: number, height: number, base = 0) => (h: number) => (h < base ? r : h - base > height ? 0 : r * Math.sqrt(Math.max(0, 1 - ((h - base) / height) ** 2)));
+const coneInside = (r: number, height: number) => (h: number) => Math.max(0, r * (1 - h / height));
+
+/** Upper outline of the body around height cy, pushed out by `margin` (headphone bands follow it). */
+function upperHull(m: Measure, cy: number, margin: number): THREE.Vector3[] {
   const pts: Array<[number, number]> = [];
   for (let i = 0; i <= 48; i++) {
     const a = (i / 48) * Math.PI;
-    const k = `${key}|rim|${r2(cy)}|${i}`;
-    let p = rimCache.get(k);
-    if (!p) {
-      const dir = new THREE.Vector3(Math.cos(a), Math.sin(a), 0);
-      probe.geometry = s.body;
-      probe.updateMatrixWorld();
-      ray.set(new THREE.Vector3(0, cy, 0).addScaledVector(dir, 6), dir.clone().negate());
-      const hit = ray.intersectObject(probe, false)[0];
-      p = hit ? [hit.point.x, hit.point.y - cy] : [Math.cos(a), Math.sin(a)];
-      rimCache.set(k, p);
-    }
-    pts.push(p);
+    const dx = Math.cos(a);
+    const dy = Math.sin(a);
+    const h = m.hit(dx * 8, cy + dy * 8, 0, -dx, -dy, 0);
+    pts.push(h ? [h.p.x, h.p.y - cy] : [dx, dy]);
   }
-  // Upper convex hull, left to right (monotone chain).
   const sorted = pts.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);
   const hull: Array<[number, number]> = [];
   for (const p of sorted) {
     while (hull.length >= 2) {
-      const [o, q] = [hull[hull.length - 2], hull[hull.length - 1]];
-      if ((q[0] - o[0]) * (p[1] - o[1]) - (q[1] - o[1]) * (p[0] - o[0]) >= 0) hull.pop();
+      const [o, r] = [hull[hull.length - 2], hull[hull.length - 1]];
+      if ((r[0] - o[0]) * (p[1] - o[1]) - (r[1] - o[1]) * (p[0] - o[0]) >= 0) hull.pop();
       else break;
     }
     hull.push(p);
@@ -281,191 +533,320 @@ function upperHull(s: BodySpec, key: string, cy: number, margin: number): THREE.
     return new THREE.Vector3(x + (x / len) * margin, y + (y / len) * margin, 0);
   });
 }
-const rimCache = new Map<string, [number, number]>();
 
-/** Head items. The group's origin sits on the top of the head (or the head centre for headphones). */
-function buildHead(id: string, s: BodySpec, key: string, m: Mats): THREE.Group | null {
-  const g = new THREE.Group();
-  const top = topAt(s, key);
-  // Round heads wear a hat snugly, sunk a little. A flat top (cube) gets the hat
-  // resting on it. Pointed tops (prism, hex, star) end in a thin ridge about 0.35
-  // deep, so each hat sinks only as far as its inside stays wider than that ridge.
-  const pointed = !s.curved && sideAt(s, key, top - 0.1) < 0.3;
-  const sit = (sink: number, onPoint = 0) => {
-    if (s.curved) {
-      g.position.set(0, top - sink, 0);
-      return;
-    }
-    g.position.set(0, 0, 0);
-    const box = new THREE.Box3().setFromObject(g);
-    g.position.set(0, top - (pointed ? onPoint : 0.03) - box.min.y, 0);
-  };
+function buildHead(id: string, m: Measure, M: Mats, fit: ItemFit, f: FaceLayout): Placed | null {
+  const c = new THREE.Group();
   switch (id) {
-    case "antenna":
-      g.add(mesh(geo("stalk", () => new THREE.CylinderGeometry(0.03, 0.04, 0.38, 12)), m.trim, 0, 0.19));
-      g.add(mesh(geo("tip", () => new THREE.SphereGeometry(0.1, 24, 16)), m.item, 0, 0.42));
-      g.position.set(0, top - 0.02, 0);
-      g.userData.antenna = true;
-      return g;
+    case "antenna": {
+      const top = m.top();
+      c.add(mesh(geo("stalk", () => new THREE.CylinderGeometry(0.03, 0.04, 0.4, 12)), M.trim, 0, 0.2));
+      c.add(mesh(geo("tip", () => new THREE.SphereGeometry(0.1, 24, 16)), M.main, 0, 0.44));
+      return { anchor: new THREE.Vector3(0, top - 0.02, 0), content: c, wiggle: c };
+    }
     case "cap": {
-      const d = mesh(geo("cap-dome", () => dome(0.62)), m.item, 0, -0.2);
-      d.scale.y = 0.7;
-      const brim = mesh(geo("cap-brim", () => new THREE.CylinderGeometry(0.5, 0.5, 0.04, 32, 1, false, -Math.PI / 2, Math.PI)), m.item, 0, -0.18, 0.3);
-      brim.rotation.x = 0.14;
-      g.add(d, brim);
-      sit(0, 0.18);
-      return g;
+      // Crown, top button, and a brim that leaves the crown at the front rim.
+      c.add(mesh(geo("cap-crown", () => dome(0.6, 0.82)), M.main));
+      c.add(mesh(geo("cap-button", () => new THREE.SphereGeometry(0.06, 16, 10)), M.detail, 0, 0.49));
+      // Seams down the crown, like the panels of a real cap.
+      for (const a of [-0.55, 0.55]) {
+        const seam = mesh(geo("cap-seam", () => new THREE.TorusGeometry(0.603, 0.012, 6, 40, Math.PI / 2)), M.detail);
+        seam.scale.y = 0.82;
+        seam.rotation.set(0, a - Math.PI / 2, 0);
+        c.add(seam);
+      }
+      const brim = new THREE.Group();
+      brim.position.set(0, 0.02, 0.5);
+      brim.rotation.x = 0.36;
+      brim.add(
+        mesh(
+          geo("cap-brim", () => {
+            const s = new THREE.Shape();
+            s.absellipse(0, 0, 0.5, 0.58, -0.3, Math.PI + 0.3, false);
+            s.closePath();
+            const g = new THREE.ExtrudeGeometry(s, { depth: 0.035, bevelEnabled: true, bevelThickness: 0.008, bevelSize: 0.008, bevelSegments: 2, curveSegments: 28 });
+            g.rotateX(Math.PI / 2);
+            return g;
+          }),
+          M.detail,
+        ),
+      );
+      c.add(brim);
+      return { anchor: hatAnchor(m, fit, 0.6, domeInside(0.6, 0.49), "cap"), content: c };
     }
     case "tophat":
-      g.add(mesh(geo("hat-brim", () => new THREE.CylinderGeometry(0.62, 0.62, 0.05, 40)), m.item, 0, -0.06));
-      g.add(mesh(geo("hat-crown", () => new THREE.CylinderGeometry(0.4, 0.42, 0.7, 40)), m.item, 0, 0.3));
-      sit(0.06, 0.2);
-      return g;
-    case "beanie": {
-      const d = mesh(geo("beanie-dome", () => dome(0.7)), m.item, 0, -0.3);
-      d.scale.y = 0.85;
-      g.add(d);
-      g.add(mesh(geo("beanie-cuff", () => new THREE.CylinderGeometry(0.73, 0.73, 0.2, 40)), m.item, 0, -0.3));
-      g.add(mesh(geo("beanie-pom", () => new THREE.SphereGeometry(0.15, 20, 14)), m.item, 0, 0.38));
-      sit(0, 0.22);
-      return g;
-    }
-    case "crown":
-      g.add(mesh(geo("crown-band", () => new THREE.CylinderGeometry(0.42, 0.46, 0.24, 40)), m.item, 0, 0.02));
+      c.add(mesh(geo("hat-brim", () => new THREE.CylinderGeometry(0.6, 0.6, 0.04, 48)), M.main, 0, 0.02));
+      c.add(mesh(geo("hat-crown", () => new THREE.CylinderGeometry(0.37, 0.34, 0.62, 48)), M.main, 0, 0.35));
+      c.add(mesh(geo("hat-band", () => new THREE.CylinderGeometry(0.352, 0.345, 0.11, 48)), M.detail, 0, 0.1));
+      return { anchor: hatAnchor(m, fit, 0.34, (h) => (h <= 0.66 ? 0.34 + 0.05 * h : 0), "tophat"), content: c };
+    case "beanie":
+      c.add(mesh(geo("beanie-dome", () => dome(0.62, 0.9)), M.main, 0, 0.12));
+      c.add(mesh(geo("beanie-cuff", () => new THREE.CylinderGeometry(0.65, 0.66, 0.21, 48)), M.detail, 0, 0.105));
+      c.add(mesh(geo("beanie-pom", () => new THREE.SphereGeometry(0.14, 20, 14)), M.detail, 0, 0.12 + 0.56 + 0.08));
+      return { anchor: hatAnchor(m, fit, 0.66, (h) => (h < 0.21 ? 0.65 : domeInside(0.62, 0.56, 0.12)(h)), "beanie"), content: c };
+    case "crown": {
+      c.add(mesh(geo("crown-band", () => new THREE.CylinderGeometry(0.42, 0.38, 0.22, 48, 1, true)), M.main, 0, 0.11));
       for (let i = 0; i < 5; i++) {
         const a = (i / 5) * Math.PI * 2;
-        g.add(mesh(geo("crown-point", () => new THREE.ConeGeometry(0.1, 0.26, 16)), m.item, Math.sin(a) * 0.36, 0.26, Math.cos(a) * 0.36));
+        const point = mesh(geo("crown-point", () => new THREE.ConeGeometry(0.1, 0.24, 20)), M.main, Math.sin(a) * 0.4, 0.34, Math.cos(a) * 0.4);
+        point.rotation.set(Math.cos(a) * 0.17, 0, -Math.sin(a) * 0.17);
+        c.add(point);
+        c.add(mesh(geo("crown-tip", () => new THREE.SphereGeometry(0.04, 12, 8)), M.detail, Math.sin(a) * 0.43, 0.47, Math.cos(a) * 0.43));
       }
-      sit(0.08, 0.12);
-      return g;
+      const gem = mesh(geo("crown-gem", () => new THREE.SphereGeometry(0.06, 16, 10)), M.detail, 0, 0.11, 0.41);
+      gem.scale.z = 0.5;
+      c.add(gem);
+      // Open on top, so whatever pokes above the band shows, as on a real crown.
+      return { anchor: hatAnchor(m, fit, 0.38, (h) => (h <= 0.22 ? 0.38 + 0.18 * h : 9), "crown"), content: c };
+    }
     case "party": {
-      g.add(mesh(geo("party-cone", () => new THREE.ConeGeometry(0.34, 0.85, 32)), m.item, 0, 0.42));
-      g.add(mesh(geo("party-pom", () => new THREE.SphereGeometry(0.1, 16, 12)), m.item, 0, 0.87));
-      if (s.curved) {
-        // Jaunty tilt, seated on the curve so the base stays flush with the head.
-        const tilt = 0.26;
-        const r = top - 0.04;
-        g.rotation.z = -tilt;
-        g.position.set(Math.sin(tilt) * r, Math.cos(tilt) * r, 0);
-        return g;
+      const hat = new THREE.Group();
+      hat.add(mesh(geo("party-cone", () => new THREE.ConeGeometry(0.32, 0.82, 48)), M.main, 0, 0.41));
+      for (const [h0, h1] of [
+        [0.16, 0.26],
+        [0.44, 0.54],
+      ]) {
+        const r = (h: number) => 0.32 * (1 - h / 0.82) + 0.006;
+        hat.add(mesh(geo(`party-stripe-${h0}`, () => new THREE.CylinderGeometry(r(h1), r(h0), h1 - h0, 48, 1, true)), M.detail, 0, (h0 + h1) / 2));
       }
-      sit(0);
-      return g;
+      hat.add(mesh(geo("party-pom", () => new THREE.SphereGeometry(0.09, 16, 12)), M.detail, 0, 0.84));
+      const anchor = hatAnchor(m, fit, 0.32, coneInside(0.32, 0.82), "party");
+      if (m.s.curved) {
+        // A jaunty tilt, rolled along the curve of the head so the rim stays flush.
+        const t = 0.24;
+        const r = anchor.y;
+        hat.rotation.z = -t;
+        hat.position.set(Math.sin(t) * r, (Math.cos(t) - 1) * r, 0);
+      }
+      c.add(hat);
+      return { anchor, content: c };
     }
     case "wizard": {
-      g.add(mesh(geo("wiz-brim", () => new THREE.CylinderGeometry(0.62, 0.62, 0.04, 40)), m.item, 0, 0));
-      const cone = mesh(geo("wiz-cone", () => new THREE.ConeGeometry(0.4, 1.0, 40)), m.item, 0.04, 0.5);
-      cone.rotation.z = -0.12;
-      g.add(cone);
-      sit(0.14, 0.05);
-      return g;
+      c.add(mesh(geo("wiz-brim", () => new THREE.CylinderGeometry(0.62, 0.62, 0.035, 48)), M.main, 0, 0.018));
+      c.add(
+        mesh(
+          geo("wiz-cone", () =>
+            taperTube(new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0.45, -0.02), new THREE.Vector3(-0.04, 0.82, -0.1), new THREE.Vector3(-0.16, 1.04, -0.2)]), 0.36, 0.015, 40, 36),
+          ),
+          M.main,
+        ),
+      );
+      c.add(mesh(geo("wiz-band", () => new THREE.CylinderGeometry(0.33, 0.355, 0.1, 48, 1, true)), M.detail, 0, 0.08));
+      const badge = mesh(geo("wiz-star", () => slab(star(5, 0.08, 0.035), 0.02, 0.004)), M.detail, 0, 0.34, 0.24);
+      badge.rotation.x = -0.33;
+      c.add(badge);
+      return { anchor: hatAnchor(m, fit, 0.36, coneInside(0.36, 1.0), "wizard"), content: c };
     }
     case "halo": {
-      const h = mesh(geo("halo", () => new THREE.TorusGeometry(0.42, 0.05, 12, 48)), m.item, 0, 0.42);
-      h.rotation.x = Math.PI / 2;
-      g.add(h);
-      g.position.set(0, top, 0);
-      return g;
+      const h = mesh(geo("halo", () => new THREE.TorusGeometry(0.38, 0.045, 14, 56)), M.main, 0, 0.3);
+      h.rotation.x = Math.PI / 2 + 0.42;
+      c.add(h);
+      return { anchor: new THREE.Vector3(0, m.top(), 0), content: c };
     }
     case "headphones": {
-      const cy = s.faceY + 0.04;
-      const hull = upperHull(s, key, cy, 0.09);
-      const band = mesh(
-        geo(`phones-band-${key}`, () => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(hull, false, "centripetal"), 96, 0.055, 10, false)),
-        m.item,
+      const cy = f.eyeY;
+      const hull = upperHull(m, cy, 0.085);
+      c.add(
+        mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(hull, false, "centripetal"), 96, 0.05, 12, false), M.main),
       );
-      g.add(band);
       for (const end of [hull[0], hull[hull.length - 1]]) {
-        const cup = mesh(geo("phones-cup", () => new THREE.CylinderGeometry(0.24, 0.24, 0.16, 28)), m.item, end.x, end.y, 0);
+        const out = Math.sign(end.x) || 1;
+        const cup = mesh(geo("phones-cup", () => new THREE.CylinderGeometry(0.23, 0.23, 0.15, 32)), M.main, end.x + out * 0.02, end.y, 0);
         cup.rotation.z = Math.PI / 2;
-        g.add(cup);
+        const pad = mesh(geo("phones-pad", () => new THREE.CylinderGeometry(0.19, 0.19, 0.06, 32)), M.detail, end.x - out * 0.075, end.y, 0);
+        pad.rotation.z = Math.PI / 2;
+        c.add(cup, pad);
       }
-      g.position.set(0, cy, 0);
-      return g;
+      return { anchor: new THREE.Vector3(0, cy, 0), content: c };
     }
     case "catears":
     case "horns": {
-      const half = sideAt(s, key, s.faceY);
+      // Ears sit a third of the way down from the top, aimed out from the body's
+      // centre, so pointed heads get them on their slopes instead of the tip.
+      const top = m.top();
+      const cy = m.centerY();
       for (const sx of [-1, 1]) {
-        const x = sx * Math.min(0.45, half * 0.5);
-        const y = topAt(s, key, x);
-        const ear =
-          id === "catears"
-            ? mesh(geo("cat-ear", () => new THREE.ConeGeometry(0.2, 0.42, 16)), m.item, x, y + 0.1)
-            : mesh(geo("horn", () => new THREE.ConeGeometry(0.1, 0.42, 16)), m.item, x * 1.05, y + 0.1);
-        ear.rotation.z = -sx * (id === "catears" ? 0.32 : 0.5);
-        g.add(ear);
+        const dx = sx * Math.sin(0.55);
+        const dy = Math.cos(0.55);
+        const hit = m.hit(dx * 8, cy + dy * 8, 0, -dx, -dy, 0);
+        if (!hit) continue;
+        const n = hit.n.clone();
+        n.z = 0;
+        n.normalize();
+        const lean = Math.max(-0.9, Math.min(0.9, Math.atan2(n.x, n.y)));
+        const part = new THREE.Group();
+        part.rotation.z = -lean - sx * 0.1;
+        part.position.copy(hit.p).addScaledVector(n, -0.07).sub(new THREE.Vector3(0, top, 0));
+        if (id === "catears") {
+          const ear = new THREE.Shape();
+          ear.moveTo(-0.21, 0);
+          ear.lineTo(0.21, 0);
+          ear.quadraticCurveTo(0.12, 0.2, 0.02, 0.43);
+          ear.quadraticCurveTo(0, 0.46, -0.02, 0.43);
+          ear.quadraticCurveTo(-0.12, 0.2, -0.21, 0);
+          part.add(mesh(geo("cat-ear", () => slab(ear, 0.1, 0.02)), M.main));
+          const inner = mesh(geo("cat-ear-in", () => slab(polygon([[-0.11, 0.05], [0.11, 0.05], [0, 0.3]]), 0.02, 0.004)), M.detail, 0, 0.02, 0.065);
+          part.add(inner);
+        } else {
+          const horn = mesh(
+            geo("horn", () => taperTube(new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0.06, 0.18, 0), new THREE.Vector3(0.1, 0.36, 0.02), new THREE.Vector3(0.03, 0.5, 0.05)]), 0.09, 0.008, 28, 18)),
+            M.main,
+          );
+          horn.scale.x = sx;
+          part.add(horn);
+        }
+        c.add(part);
       }
-      return g;
+      return { anchor: new THREE.Vector3(0, top, 0), content: c };
     }
     default:
       return null;
   }
 }
 
-/** Face items, placed over the eyes on the front of the body. */
-function buildFace(id: string, s: BodySpec, key: string, m: Mats): THREE.Group | null {
-  const g = new THREE.Group();
-  const eyeY = s.faceY + 0.04;
-  const z = (x: number, y: number) => frontAt(s, key, x, y) + 0.06;
+function buildFace(id: string, m: Measure, M: Mats, f: FaceLayout): Placed | null {
+  const c = new THREE.Group();
+  const y = f.eyeY;
   switch (id) {
     case "glasses":
-    case "shades":
+    case "shades": {
+      const anchor = new THREE.Vector3(0, y, m.frontZ(0, y));
+      const rimR = id === "glasses" ? 0.15 : 0.17;
+      const frame = id === "glasses" ? M.main : M.detail;
+      const edges: THREE.Vector3[] = [];
       for (const sx of [-1, 1]) {
-        const x = sx * 0.24;
+        const h = m.front(sx * f.eyeX, y);
+        const centre = h.p.clone().addScaledVector(h.n, 0.055 + f.lift * 0.3);
         const lens =
           id === "glasses"
-            ? mesh(geo("glass-rim", () => new THREE.TorusGeometry(0.15, 0.028, 8, 32)), m.item, x, eyeY, z(x, eyeY))
-            : mesh(geo("shade-lens", () => slab(roundedRect(0.34, 0.24, 0.08), 0.03)), m.item, x, eyeY, z(x, eyeY) + 0.01);
-        g.add(lens);
+            ? mesh(geo("glass-rim", () => new THREE.TorusGeometry(0.15, 0.024, 10, 40)), M.main)
+            : mesh(geo("shade-lens", () => slab(roundedRect(0.34, 0.24, 0.09), 0.028, 0.006)), M.main);
+        face(lens, h.n);
+        lens.position.copy(centre).sub(anchor);
+        c.add(lens);
+        const right = new THREE.Vector3(1, 0, 0).applyEuler(lens.rotation);
+        edges.push(centre.clone().addScaledVector(right, -sx * rimR), centre.clone().addScaledVector(right, sx * rimR));
+        // A short arm that runs back along the face and tucks into the head, so
+        // the frames read as worn without a strap across the cheeks.
+        const pts = [edges[edges.length - 1].clone()];
+        const phi0 = Math.atan2(Math.abs(pts[0].x), pts[0].z);
+        for (const [dphi, off] of [
+          [0.07, 0.03],
+          [0.14, 0.015],
+          [0.24, -0.14],
+        ]) {
+          const phi = phi0 + dphi;
+          const g = m.around(y, phi);
+          if (!g) continue;
+          pts.push(new THREE.Vector3(sx * Math.abs(g.p.x), y, g.p.z).addScaledVector(new THREE.Vector3(sx * Math.sin(phi), 0, Math.cos(phi)), off));
+        }
+        if (pts.length > 2) c.add(mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => p.clone().sub(anchor))), 32, 0.016, 8, false), frame));
       }
-      {
-        const bridge = mesh(geo("glass-bridge", () => new THREE.CylinderGeometry(0.022, 0.022, 0.2, 8)), m.item, 0, eyeY + 0.03, z(0, eyeY));
-        bridge.rotation.z = Math.PI / 2;
-        g.add(bridge);
+      // Bridge over the nose.
+      const [, l, r] = [0, edges[0], edges[2]];
+      const mid = l.clone().add(r).multiplyScalar(0.5);
+      mid.y += 0.035;
+      mid.z += 0.012;
+      c.add(mesh(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(l.clone().sub(anchor), mid.sub(anchor), r.clone().sub(anchor)), 12, 0.02, 8, false), frame));
+      if (id === "shades") {
+        // A bar across the top of both lenses.
+        const tl = edges[1].clone().setY(y + 0.1);
+        const tr = edges[3].clone().setY(y + 0.1);
+        const midTop = tl.clone().add(tr).multiplyScalar(0.5);
+        midTop.z = m.frontZ(0, y + 0.1) + 0.07;
+        c.add(mesh(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(tl.sub(anchor), midTop.sub(anchor), tr.sub(anchor)), 20, 0.022, 8, false), M.detail));
       }
-      return g;
+      return { anchor, content: c };
+    }
     case "mustache": {
-      const y = s.faceY - 0.075;
-      for (const sx of [-1, 1]) {
-        const lobe = mesh(geo("stache", () => slab(new THREE.Shape().absarc(0, 0, 1, 0, Math.PI * 2, false), 0.03)), m.item, sx * 0.11, y, z(sx * 0.11, y) + 0.01);
-        lobe.scale.set(0.16, 0.05, 1);
-        lobe.rotation.z = sx * 0.2;
-        g.add(lobe);
+      const my = f.fy - 0.15 * f.k;
+      const shape = new THREE.Shape();
+      const half: Array<[number, number, number, number, number, number]> = [
+        [0.03, 0.035, 0.08, 0.045, 0.13, 0.03],
+        [0.18, 0.015, 0.215, -0.005, 0.24, 0.012],
+        [0.255, 0.022, 0.262, 0.04, 0.268, 0.055],
+        [0.29, 0.04, 0.29, -0.01, 0.26, -0.04],
+        [0.22, -0.08, 0.12, -0.09, 0.06, -0.07],
+        [0.03, -0.06, 0.01, -0.045, 0, -0.035],
+      ];
+      shape.moveTo(0, 0);
+      for (const [a, b, cc, d, e, g] of half) shape.bezierCurveTo(a, b, cc, d, e, g);
+      // The left half retraces the right one, mirrored.
+      const starts: Array<[number, number]> = [[0, 0], ...half.map((s) => [s[4], s[5]] as [number, number])];
+      for (let i = half.length - 1; i >= 0; i--) {
+        const [a, b, cc, d] = half[i];
+        const [ex, ey] = starts[i];
+        shape.bezierCurveTo(-cc, d, -a, b, -ex, ey);
       }
-      return g;
+      const base = geo("stache", () => {
+        const g = slab(dense(shape, 0.012), 0.035, 0.01);
+        g.scale(0.9, 0.9, 1);
+        return g;
+      });
+      c.add(mesh(drape(base, m, 0, my, f.lift + 0.02), M.main));
+      return { anchor: new THREE.Vector3(0, my, m.frontZ(0, my)), content: c };
     }
     default:
       return null;
   }
 }
 
-/** Chest items, on the lower front of the body. */
-function buildExtra(id: string, s: BodySpec, key: string, m: Mats): THREE.Group | null {
-  const g = new THREE.Group();
-  const y = s.faceY - (s.faceY - bottomOf(s, key)) * 0.62;
+function buildExtra(id: string, m: Measure, M: Mats, f: FaceLayout): Placed | null {
+  const c = new THREE.Group();
+  const s = m.s;
+  const top = (s.faceY - s.visorHalf) * m.scale.y - 0.06;
+  const floor = m.bottom() + 0.1;
+  const lift = 0.03;
+  void f;
   switch (id) {
     case "bowtie": {
-      const z = frontAt(s, key, 0, y) + 0.04;
-      g.add(mesh(geo("bow-l", () => slab(polygon([[0, 0], [-0.24, 0.13], [-0.24, -0.13]]))), m.item, 0, y, z));
-      g.add(mesh(geo("bow-r", () => slab(polygon([[0, 0], [0.24, 0.13], [0.24, -0.13]]))), m.item, 0, y, z));
-      g.add(mesh(geo("bow-knot", () => new THREE.BoxGeometry(0.09, 0.11, 0.08)), m.item, 0, y, z + 0.01));
-      return g;
+      const y = Math.max(floor + 0.12, top - 0.12);
+      const wing = (sx: number) => {
+        const w = new THREE.Shape();
+        w.moveTo(sx * 0.04, 0.035);
+        w.bezierCurveTo(sx * 0.12, 0.09, sx * 0.2, 0.14, sx * 0.25, 0.12);
+        w.bezierCurveTo(sx * 0.285, 0.1, sx * 0.285, -0.1, sx * 0.25, -0.12);
+        w.bezierCurveTo(sx * 0.2, -0.14, sx * 0.12, -0.09, sx * 0.04, -0.035);
+        w.closePath();
+        return w;
+      };
+      for (const sx of [-1, 1]) c.add(mesh(drape(geo(`bow-${sx}`, () => slab(dense(wing(sx)), 0.05, 0.01)), m, 0, y, lift), M.main));
+      c.add(mesh(drape(geo("bow-knot", () => new RoundedBoxGeometry(0.1, 0.1, 0.07, 2, 0.025)), m, 0, y, lift + 0.012), M.detail));
+      return { anchor: new THREE.Vector3(0, y, m.frontZ(0, y)), content: c };
     }
     case "necktie": {
-      const z = frontAt(s, key, 0, y + 0.06) + 0.04;
-      g.add(mesh(geo("tie-knot", () => slab(polygon([[-0.07, 0.06], [0.07, 0.06], [0.045, -0.05], [-0.045, -0.05]]))), m.item, 0, y + 0.06, z));
-      g.add(mesh(geo("tie-blade", () => slab(polygon([[-0.045, 0], [0.045, 0], [0.1, -0.3], [0, -0.42], [-0.1, -0.3]]), 0.04)), m.item, 0, y, z));
-      return g;
+      const y = Math.max(floor + 0.3, top);
+      const length = Math.max(0.5, Math.min(1, (y - floor) / 0.46));
+      const knot = geo("tie-knot", () => slab(dense(polygon([[-0.075, 0], [0.075, 0], [0.05, -0.08], [-0.05, -0.08]]), 0.02), 0.05, 0.01));
+      const blade = geo("tie-blade", () => slab(dense(polygon([[-0.05, -0.07], [0.05, -0.07], [0.11, -0.36], [0, -0.46], [-0.11, -0.36]]), 0.02), 0.04, 0.008));
+      const scaled = (g: THREE.BufferGeometry) => {
+        const out = g.clone();
+        out.scale(1, length, 1);
+        return out;
+      };
+      c.add(mesh(drape(scaled(blade), m, 0, y, lift), M.main));
+      c.add(mesh(drape(scaled(knot), m, 0, y, lift + 0.01), M.detail));
+      return { anchor: new THREE.Vector3(0, y, m.frontZ(0, y)), content: c };
     }
     case "badge": {
-      const x = Math.min(0.38, sideAt(s, key, y) * 0.5);
-      g.add(mesh(geo("badge", () => slab(star(5, 0.14, 0.06), 0.04)), m.item, x, y + 0.08, frontAt(s, key, x, y + 0.08) + 0.03));
-      return g;
+      const y = Math.max(floor + 0.15, top - 0.16);
+      const x = Math.min(0.36, m.side(y) * 0.5);
+      c.add(mesh(drape(geo("badge-back", () => slab(new THREE.Shape().absarc(0, 0, 0.15, 0, Math.PI * 2, false), 0.025, 0.006)), m, x, y, lift), M.detail));
+      c.add(mesh(drape(geo("badge", () => slab(dense(star(5, 0.12, 0.05), 0.015), 0.035, 0.006)), m, x, y, lift + 0.025), M.main));
+      return { anchor: new THREE.Vector3(x, y, m.frontZ(x, y)), content: c };
     }
     default:
       return null;
   }
+}
+
+/** Puts an item at its anchor with the learner's move, turn and size on top. */
+function mount(p: Placed, fit: ItemFit) {
+  const outer = new THREE.Group();
+  outer.position.set(p.anchor.x + fit.x, p.anchor.y + fit.y, p.anchor.z + fit.z);
+  outer.rotation.set(fit.rx, fit.ry, fit.rz, "YXZ");
+  outer.scale.set(fit.s * fit.sx, fit.s * fit.sy, fit.s * fit.sz);
+  outer.add(p.content);
+  return outer;
 }
 
 // ---------------- the rig ----------------
@@ -473,31 +854,39 @@ function buildExtra(id: string, s: BodySpec, key: string, m: Mats): THREE.Group 
 class Rig {
   group = new THREE.Group();
   body!: THREE.Mesh;
+  /** Follows the body's motion without its stretch: eyes, mouth and accessories live here. */
+  attachments = new THREE.Group();
   // One flat color per part.
   bodyMat = flat(0xffffff);
   trimMat = flat(0xffffff);
   visorMat = flat(0x0b0d12);
   eyeMat = flat(0xe9fdff);
-  headMat = flat(0xffffff);
-  faceMat = flat(0xffffff);
-  extraMat = flat(0xffffff);
-  face = new THREE.Group();
+  trimItem = itemMat(0xffffff);
+  mats = {
+    head: { main: itemMat(0xffffff), detail: itemMat(0xffffff) },
+    face: { main: itemMat(0xffffff), detail: itemMat(0xffffff) },
+    extra: { main: itemMat(0xffffff), detail: itemMat(0xffffff) },
+  };
+  visor: THREE.Mesh | null = null;
   eyes: THREE.Mesh[] = [];
   happyEyes: THREE.Mesh[] = [];
   mouth!: THREE.Mesh;
   mouthOpen!: THREE.Mesh;
-  head: THREE.Group | null = null;
-  faceItem: THREE.Group | null = null;
-  extra: THREE.Group | null = null;
+  items: THREE.Object3D[] = [];
+  wiggle: THREE.Object3D | null = null;
   ringWrap: THREE.Group | null = null;
   ring: THREE.Mesh | null = null;
   spec!: BodySpec;
+  measure!: Measure;
+  layout!: FaceLayout;
   color = new THREE.Color();
   look!: CompanionLook;
+  shape = "";
   built = "";
   fit = { cy: 0, dist: BASE_DIST };
 
   constructor(l: BotLook) {
+    this.group.add(this.attachments);
     this.setLook(l);
   }
 
@@ -511,58 +900,74 @@ class Rig {
       this.color.getHSL(hsl);
       this.trimMat.color.setHSL(hsl.h, hsl.s, Math.max(0.12, hsl.l * 0.62));
     }
+    (this.trimItem as THREE.MeshBasicMaterial).color.copy(this.trimMat.color);
     this.visorMat.color.set(l.look.screen);
     this.eyeMat.color.set(l.look.eyes);
-    this.headMat.color.set(l.look.headColor);
-    this.faceMat.color.set(l.look.faceColor);
-    this.extraMat.color.set(l.look.extraColor);
-    const key = `${l.shape}|${l.look.head}|${l.look.face}|${l.look.extra}`;
+    for (const slot of ["head", "face", "extra"] as const) {
+      const main = this.mats[slot].main as THREE.MeshBasicMaterial;
+      main.color.set(l.look[`${slot}Color`]);
+      detailOf(main.color, (this.mats[slot].detail as THREE.MeshBasicMaterial).color);
+    }
+    const { sx, sy, sz } = l.look;
+    const key = JSON.stringify([l.shape, sx, sy, sz, l.look.head, l.look.face, l.look.extra, l.look.fit]);
     if (key !== this.built) {
       this.built = key;
-      if (!this.spec || this.body.geometry !== bodySpec(l.shape).body) {
+      if (l.shape !== this.shape || !this.body) {
+        this.shape = l.shape;
         if (this.body) this.group.remove(this.body);
         this.spec = bodySpec(l.shape);
         this.body = new THREE.Mesh(this.spec.body, this.bodyMat);
-        this.body.add(this.face);
         this.group.add(this.body);
-        this.buildFace();
+        this.visor = new THREE.Mesh(this.spec.visor, this.visorMat);
+        if (!this.spec.curved) this.visor.position.set(0, this.spec.faceY, this.spec.faceZ + 0.004);
+        this.body.add(this.visor);
         this.buildRing();
       }
-      this.buildItems(l.shape);
+      this.measure = measureFor(l.shape, this.spec, sx, sy, sz);
+      this.layout = faceLayout(this.spec, this.measure.scale, l.look.face === "mustache");
+      this.buildFace();
+      this.buildItems();
     }
     this.refit();
   }
 
   private buildFace() {
-    this.face.clear();
+    for (const o of [...this.eyes, ...this.happyEyes, this.mouth, this.mouthOpen]) if (o) this.attachments.remove(o);
     this.eyes = [];
     this.happyEyes = [];
-    const s = this.spec;
-    const eyeMat = this.eyeMat;
-    const visor = new THREE.Mesh(s.visor, this.visorMat);
-    if (!s.curved) visor.position.set(0, s.faceY, s.faceZ + 0.004);
-    this.face.add(visor);
-    const surfaceZ = (x: number, y: number) => (s.curved ? Math.sqrt(Math.max(0, (s.faceZ + 0.02) ** 2 - x * x - y * y)) + 0.012 : s.faceZ + 0.02);
-    const eyeY = s.faceY + 0.04;
-    for (const side of [-1, 1]) {
-      const x = side * 0.24;
-      const eye = new THREE.Mesh(geo("eye", () => new THREE.CapsuleGeometry(0.075, 0.12, 6, 12)), eyeMat);
-      eye.position.set(x, eyeY, surfaceZ(x, eyeY));
+    for (let i = 0; i < 2; i++) {
+      const eye = new THREE.Mesh(geo("eye", () => new THREE.CapsuleGeometry(0.075, 0.12, 6, 12)), this.eyeMat);
       this.eyes.push(eye);
-      const happy = new THREE.Mesh(geo("eye-happy", () => new THREE.TorusGeometry(0.095, 0.032, 8, 24, Math.PI)), eyeMat);
-      happy.position.set(x, eyeY - 0.02, surfaceZ(x, eyeY));
+      const happy = new THREE.Mesh(geo("eye-happy", () => new THREE.TorusGeometry(0.095, 0.032, 8, 24, Math.PI)), this.eyeMat);
       happy.visible = false;
       this.happyEyes.push(happy);
-      this.face.add(eye, happy);
+      this.attachments.add(eye, happy);
     }
-    const mouthY = s.faceY - 0.17;
-    this.mouth = new THREE.Mesh(geo("smile", () => new THREE.TorusGeometry(0.085, 0.022, 8, 24, Math.PI)), eyeMat);
-    this.mouth.position.set(0, mouthY + 0.05, surfaceZ(0, mouthY));
-    this.mouth.rotation.z = Math.PI;
-    this.mouthOpen = new THREE.Mesh(geo("mouth-o", () => new THREE.CircleGeometry(0.065, 24)), eyeMat);
-    this.mouthOpen.position.set(0, mouthY, surfaceZ(0, mouthY) + 0.002);
+    this.mouth = new THREE.Mesh(geo("smile", () => new THREE.TorusGeometry(0.085, 0.022, 8, 24, Math.PI)), this.eyeMat);
+    this.mouthOpen = new THREE.Mesh(geo("mouth-o", () => new THREE.CircleGeometry(0.065, 24)), this.eyeMat);
     this.mouthOpen.visible = false;
-    this.face.add(this.mouth, this.mouthOpen);
+    this.attachments.add(this.mouth, this.mouthOpen);
+    this.placeFace(0, 0, "idle");
+  }
+
+  /** Eyes and mouth sit on the visor; they move a little with the mood. */
+  private placeFace(lookSide: number, lookUp: number, mood: Mood) {
+    const L = this.layout;
+    const m = this.measure;
+    const ey = L.eyeY + lookUp * L.k;
+    this.eyes.forEach((e, i) => {
+      const x = (i ? L.eyeX : -L.eyeX) + lookSide;
+      e.position.set(x, ey, m.frontZ(x, ey) + L.lift);
+    });
+    this.happyEyes.forEach((e, i) => {
+      const x = i ? L.eyeX : -L.eyeX;
+      e.position.set(x, L.eyeY - 0.02, m.frontZ(x, L.eyeY) + L.lift);
+    });
+    const sad = mood === "sad";
+    const smileY = L.mouthY + (sad ? -0.06 : 0.05) * L.k;
+    this.mouth.position.set(0, smileY, m.frontZ(0, smileY) + L.lift);
+    this.mouth.rotation.z = sad ? 0 : Math.PI;
+    this.mouthOpen.position.set(0, L.mouthY, m.frontZ(0, L.mouthY) + L.lift + 0.002);
   }
 
   private buildRing() {
@@ -579,13 +984,27 @@ class Rig {
     this.ring = ring;
   }
 
-  private buildItems(shape: string) {
-    for (const o of [this.head, this.faceItem, this.extra]) if (o) this.body.remove(o);
-    const s = this.spec;
-    this.head = buildHead(this.look.head, s, shape, { item: this.headMat, trim: this.trimMat });
-    this.faceItem = buildFace(this.look.face, s, shape, { item: this.faceMat, trim: this.trimMat });
-    this.extra = buildExtra(this.look.extra, s, shape, { item: this.extraMat, trim: this.trimMat });
-    for (const o of [this.head, this.faceItem, this.extra]) if (o) this.body.add(o);
+  private buildItems() {
+    for (const o of this.items) {
+      this.attachments.remove(o);
+      release(o);
+    }
+    this.items = [];
+    this.wiggle = null;
+    const L = this.look;
+    const m = this.measure;
+    const placed: Array<[Placed | null, ItemFit]> = [
+      [buildHead(L.head, m, { ...this.mats.head, trim: this.trimItem }, L.fit.head, this.layout), L.fit.head],
+      [buildFace(L.face, m, { ...this.mats.face, trim: this.trimItem }, this.layout), L.fit.face],
+      [buildExtra(L.extra, m, { ...this.mats.extra, trim: this.trimItem }, this.layout), L.fit.extra],
+    ];
+    for (const [p, fit] of placed) {
+      if (!p) continue;
+      const o = mount(p, fit);
+      if (p.wiggle) this.wiggle = p.wiggle;
+      this.items.push(o);
+      this.attachments.add(o);
+    }
   }
 
   /**
@@ -596,11 +1015,16 @@ class Rig {
    */
   private refit() {
     const { sx, sy, sz } = this.look;
-    this.body.position.set(0, 0, 0);
-    this.body.rotation.set(0, 0, 0);
+    for (const o of [this.body, this.attachments]) {
+      o.position.set(0, 0, 0);
+      o.rotation.set(0, 0, 0);
+    }
     this.body.scale.set(sx, sy, sz);
+    this.attachments.scale.set(1, 1, 1);
+    if (this.wiggle) this.wiggle.rotation.z = 0;
     if (this.ringWrap) {
       this.ringWrap.position.set(0, 0, 0);
+      this.ringWrap.rotation.set(0, 0, 0);
       this.ringWrap.scale.set(sx, sy, sz);
     }
     this.group.updateMatrixWorld(true);
@@ -686,16 +1110,19 @@ class Rig {
     this.body.position.set(shake, y, 0);
     this.body.scale.set(sx * L.sx, sy * L.sy, sx * L.sz);
     this.body.rotation.set(this.pitch + tiltX + this.userPitch, this.yaw + spin + this.userYaw, tiltZ);
+    this.attachments.position.copy(this.body.position);
+    this.attachments.rotation.copy(this.body.rotation);
+    this.attachments.scale.set(sx, sy, sx);
     if (this.ringWrap && this.ring) {
       this.ring.rotation.z = t * 0.6;
       this.ringWrap.position.y = y;
       this.ringWrap.rotation.set(this.userPitch, this.userYaw, 0);
     }
-    if (this.head?.userData.antenna) {
-      this.head.rotation.z = Math.sin(t * 2.3) * 0.12 + (m === "happy" && since < 1 ? Math.sin(since * 18) * 0.3 * (1 - since) : 0);
+    if (this.wiggle) {
+      this.wiggle.rotation.z = Math.sin(t * 2.3) * 0.12 + (m === "happy" && since < 1 ? Math.sin(since * 18) * 0.3 * (1 - since) : 0);
       // The tip bobs in size while thinking (a shape change, not a light).
       const pulse = m === "think" && !reduced ? 1 + Math.sin(t * 6) * 0.25 : 1;
-      this.head.children[1]?.scale.setScalar(pulse);
+      this.wiggle.children[1]?.scale.setScalar(pulse);
     }
 
     // Face
@@ -710,16 +1137,11 @@ class Rig {
     const blink = b < 0.14 ? 1 - Math.sin((b / 0.14) * Math.PI) * 0.9 : 1;
     const eyeH = m === "wow" ? 1.35 : m === "sad" ? 0.55 : 1;
     const lookUp = m === "think" ? 0.07 : 0;
-    const lookSide = m === "think" ? 0.05 : this.yaw * 0.06;
-    this.eyes.forEach((e, i) => {
-      e.scale.set(m === "wow" ? 1.2 : 1, blink * eyeH, 1);
-      e.position.x = (i ? 0.24 : -0.24) + lookSide;
-      e.position.y = this.spec.faceY + 0.04 + lookUp;
-    });
+    const lookSide = m === "think" ? 0.05 : Math.round(this.yaw * 0.06 * 100) / 100;
+    this.placeFace(lookSide, lookUp, m);
+    for (const e of this.eyes) e.scale.set(m === "wow" ? 1.2 : 1, blink * eyeH, 1);
     const talking = m === "talk";
     this.mouth.visible = !talking && m !== "think";
-    this.mouth.rotation.z = m === "sad" ? 0 : Math.PI;
-    this.mouth.position.y = this.spec.faceY - 0.17 + (m === "sad" ? -0.06 : 0.05);
     this.mouthOpen.visible = talking || m === "wow" || m === "think";
     const open = talking ? 0.35 + Math.abs(Math.sin(t * 11)) * 0.75 : m === "wow" ? 1.1 : 0.25;
     this.mouthOpen.scale.set(m === "think" ? 1.4 : 1, open, 1);
@@ -866,6 +1288,7 @@ export function attach(canvas: HTMLCanvasElement, look: BotLook, mood: Mood, ani
     release() {
       rig.dragging = false;
       rig.releasedAt = now();
+      view.dirty = true;
       kick();
     },
     destroy() {

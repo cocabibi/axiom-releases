@@ -1,7 +1,7 @@
 {
   "name": "axiom",
   "productName": "Axiom",
-  "version": "2.1.2",
+  "version": "2.2.0",
   "description": "Axiom: an adaptive learning partner that learns how you learn.",
   "author": {
     "name": "cocabibi",
@@ -13,7 +13,7 @@
   "main": "electron/main.cjs",
   "scripts": {
     "dev": "node scripts/dev.mjs",
-    "build:web": "vite build",
+    "build:web": "node scripts/notices.mjs && vite build",
     "build:server": "node scripts/build-server.mjs",
     "build": "npm run build:web && npm run build:server",
     "start": "node dist-server/server.cjs",
@@ -24,7 +24,8 @@
     "dist:win": "npm run build && electron-builder --win --publish never",
     "dist:mac": "npm run build && electron-builder --mac --publish never",
     "dist:linux": "npm run build && electron-builder --linux --publish never",
-    "icons": "node scripts/make-icons.mjs"
+    "icons": "node scripts/make-icons.mjs",
+    "notices": "node scripts/notices.mjs"
   },
   "dependencies": {
     "electron-updater": "^6.8.11"
@@ -138,7 +139,10 @@
       ],
       "icon": "resources/icons/icon.png",
       "category": "public.app-category.education",
-      "artifactName": "Axiom-${version}-mac.${ext}"
+      "artifactName": "Axiom-${version}-mac.${ext}",
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "Axiom uses the microphone in voice mode, so you can talk to your bot."
+      }
     },
     "linux": {
       "target": [

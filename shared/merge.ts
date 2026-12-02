@@ -1,6 +1,46 @@
-import type { Concept, Goal, Learner, Session, Streak } from "./types";
+import type { Concept, Goal, Learner, Session, Settings, Streak } from "./types";
+import { normalizeCompanion } from "./companions";
+import { normalizeVoice } from "./defaults";
 
-/** What one device publishes to the others (settings and API keys never leave the device). */
+/**
+ * Preferences that follow the learner to every device. API keys, sign-ins, the
+ * model choice and anything about this computer stay where they are.
+ */
+const PREF_KEYS = ["companion", "dailyGoalXp", "lessonLength", "sound", "reducedMotion", "showReasoning", "prompts", "textScale", "highContrast", "speechRate", "voice"] as const;
+export type SyncedPrefs = Partial<Pick<Settings, (typeof PREF_KEYS)[number]>>;
+
+export function pickPrefs(s: Settings): SyncedPrefs {
+  const out: Record<string, unknown> = {};
+  for (const k of PREF_KEYS) if (s[k] !== undefined) out[k] = s[k];
+  return out as SyncedPrefs;
+}
+
+export const prefsKey = (s: Settings) => JSON.stringify(pickPrefs(s));
+
+export function mergePrefs(a?: { at: number; prefs: SyncedPrefs }, b?: { at: number; prefs: SyncedPrefs }) {
+  if (!a) return b;
+  if (!b) return a;
+  return (b.at ?? 0) > (a.at ?? 0) ? b : a;
+}
+
+/** Copies another device's preferences onto these settings, checking every value. */
+export function applyPrefs(s: Settings, p: SyncedPrefs) {
+  const num = (v: unknown, lo: number, hi: number) => typeof v === "number" && Number.isFinite(v) && v >= lo && v <= hi;
+  if (p.companion) s.companion = normalizeCompanion(p.companion);
+  if (num(p.dailyGoalXp, 1, 1000)) s.dailyGoalXp = p.dailyGoalXp!;
+  if (p.lessonLength === "short" || p.lessonLength === "standard" || p.lessonLength === "long") s.lessonLength = p.lessonLength;
+  for (const k of ["sound", "reducedMotion", "showReasoning", "highContrast"] as const) if (typeof p[k] === "boolean") (s as Record<string, unknown>)[k] = p[k];
+  if (num(p.textScale, 0.8, 1.5)) s.textScale = p.textScale;
+  if (num(p.speechRate, 0.5, 2)) s.speechRate = p.speechRate;
+  if (p.voice) s.voice = normalizeVoice(p.voice);
+  if (p.prompts && typeof p.prompts === "object") {
+    const prompts: Settings["prompts"] = {};
+    for (const [k, v] of Object.entries(p.prompts)) if (typeof v === "string" && v.length < 40000) (prompts as Record<string, string>)[k] = v;
+    s.prompts = prompts;
+  }
+}
+
+/** What one device publishes to the others (API keys and sign-ins never leave the device). */
 export interface SyncData {
   version: number;
   updatedAt: number;
@@ -12,6 +52,8 @@ export interface SyncData {
   streak?: Streak;
   xp?: { total: number; byDay: Record<string, number> };
   processedInbox?: string[];
+  /** Preferences, newest device wins. */
+  prefs?: { at: number; prefs: SyncedPrefs };
 }
 
 export interface Snapshot {
@@ -115,5 +157,6 @@ export function mergeSync(local: SyncData, remote: SyncData): SyncData {
     streak: mergeStreak(local.streak, remote.streak),
     xp: mergeXp(local.xp, remote.xp),
     processedInbox: [...new Set([...(local.processedInbox ?? []), ...(remote.processedInbox ?? [])])],
+    prefs: mergePrefs(local.prefs, remote.prefs),
   };
 }

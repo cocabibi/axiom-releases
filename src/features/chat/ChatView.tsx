@@ -1,5 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowUp, Copy, Check, FileText, Paperclip, Pencil, Plus, RefreshCw, Search, Square, Trash2, X, Sigma, MessageSquare, AlertTriangle, Brain } from "lucide-react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { ArrowUp, Copy, Check, FileText, Paperclip, Pencil, Plus, RefreshCw, Search, Square, Trash2, X, Sigma, MessageSquare, AlertTriangle, Brain, AudioLines } from "lucide-react";
+import { speaker, stopVoice, type Speaker } from "@/lib/voice";
+
+const VoiceMode = lazy(() => import("@/features/voice/VoiceMode").then((m) => ({ default: m.VoiceMode })));
 import type { Attachment, ChatMessage, Session } from "@shared/types";
 import { useStore } from "@/lib/store";
 import { deleteSession, editAndResend, newSession, regenerate, send, stop, useLive } from "@/lib/chat";
@@ -107,10 +110,15 @@ function SessionRow({ s, active, onClick }: { s: Session; active: boolean; onCli
 function NewChat() {
   const companion = useStore((s) => s.data.settings.settings.companion);
   const set = useStore((s) => s.set);
+  const [talking, setTalking] = useState<string | null>(null);
   const start = async (text: string, atts: Attachment[]) => {
     const id = newSession();
     set({ chatId: id });
     await send(id, text, atts);
+  };
+  const talk = () => {
+    const id = newSession({ title: "Voice chat" });
+    setTalking(id);
   };
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -119,6 +127,9 @@ function NewChat() {
           <Bot companion={companion} size={88} />
           <div className="mt-5 text-3xl font-extrabold tracking-tight">What's on your mind?</div>
           <div className="mt-2 text-dim">Ask {companion.name} anything. Attach a worksheet, notes, or a photo of a problem.</div>
+          <Button variant="soft" className="mt-5" onClick={talk}>
+            <AudioLines size={16} /> Talk out loud instead
+          </Button>
           <div className="mt-8 grid w-full gap-2 sm:grid-cols-2">
             {STARTERS.map((s) => (
               <button key={s} onClick={() => void start(s, [])} className="rounded-2xl border border-line bg-card px-4 py-3 text-left text-sm text-dim transition-colors hover:bg-card-2 hover:text-ink">
@@ -129,6 +140,17 @@ function NewChat() {
         </div>
       </div>
       <Composer onSend={start} busy={false} />
+      {talking && (
+        <Suspense fallback={null}>
+          <VoiceMode
+            sessionId={talking}
+            onClose={() => {
+              set({ chatId: talking });
+              setTalking(null);
+            }}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }
@@ -139,6 +161,8 @@ function Conversation({ session }: { session: Session }) {
   const goal = useStore((s) => (session.goalId ? s.data.model.goals[session.goalId] : undefined));
   const scrollRef = useRef<HTMLDivElement>(null);
   const [stick, setStick] = useState(true);
+  const [talking, setTalking] = useState(false);
+  useReadAloud(session.id, !talking);
 
   useEffect(() => {
     const el = scrollRef.current;
@@ -159,7 +183,15 @@ function Conversation({ session }: { session: Session }) {
         <MessageSquare size={16} className="shrink-0 text-mute" />
         <div className="min-w-0 flex-1 truncate font-semibold">{session.title}</div>
         {goal && <span className="hidden shrink-0 truncate rounded-full border border-line px-2.5 py-0.5 text-xs text-dim sm:inline">{goal.emoji} {goal.title}</span>}
+        <Button size="sm" variant="ghost" onClick={() => setTalking(true)} title={`Talk with ${companion.name} out loud`}>
+          <AudioLines size={15} /> Talk
+        </Button>
       </div>
+      {talking && (
+        <Suspense fallback={null}>
+          <VoiceMode sessionId={session.id} onClose={() => setTalking(false)} />
+        </Suspense>
+      )}
       <div ref={scrollRef} onScroll={onScroll} className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto w-full max-w-3xl space-y-6 px-5 py-6">
           {session.messages.length === 0 && !live && <Empty title="Say hi" body={`${companion.name} is ready.`} />}
@@ -184,6 +216,45 @@ function Conversation({ session }: { session: Session }) {
       <Composer onSend={(t, a) => send(session.id, t, a)} busy={!!live} onStop={() => stop(session.id)} />
     </div>
   );
+}
+
+/** Reads replies aloud as they stream in, when that's turned on in My bot → Voice. */
+function useReadAloud(sessionId: string, enabled: boolean) {
+  const on = useStore((s) => s.data.settings.settings.voice?.replies && s.data.settings.settings.voice.engine !== "off");
+  useEffect(() => {
+    if (!on || !enabled) return;
+    let talk: Speaker | null = null;
+    let said = 0;
+    // A reply may already be streaming when this chat opens (a brand-new chat).
+    const now = useLive.getState().live[sessionId];
+    if (now) {
+      talk = speaker();
+      talk.push(now.text);
+      said = now.text.length;
+    }
+    const unsub = useLive.subscribe((st, prev) => {
+      const live = st.live[sessionId];
+      const was = prev.live[sessionId];
+      if (live && !was) {
+        talk = speaker();
+        said = 0;
+      }
+      if (live?.text && talk) {
+        talk.push(live.text.slice(said));
+        said = live.text.length;
+      }
+      if (!live && was && talk) {
+        const last = useStore.getState().data.sessions.sessions[sessionId]?.messages.at(-1);
+        if (last?.role === "assistant" && !last.error) talk.push(last.content.slice(said));
+        talk.end();
+        talk = null;
+      }
+    });
+    return () => {
+      unsub();
+      if (talk) stopVoice();
+    };
+  }, [on, enabled, sessionId]);
 }
 
 function AttachmentChip({ a }: { a: Attachment }) {

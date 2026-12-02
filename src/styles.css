@@ -240,6 +240,45 @@ input[type="range"] {
   accent-color: var(--color-accent);
 }
 
+/* A thin slider with a white knob. --a and --b mark the filled stretch of the track. */
+input[type="range"].slim {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 24px;
+  background: transparent;
+  cursor: pointer;
+}
+input[type="range"].slim::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    #2a2a2f var(--a, 0%),
+    var(--color-accent) var(--a, 0%),
+    var(--color-accent) var(--b, 50%),
+    #2a2a2f var(--b, 50%)
+  );
+}
+input[type="range"].slim::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 16px;
+  height: 16px;
+  margin-top: -6px;
+  border-radius: 999px;
+  background: #fff;
+  transition: transform 0.12s;
+}
+input[type="range"].slim:hover::-webkit-slider-thumb,
+input[type="range"].slim:focus-visible::-webkit-slider-thumb {
+  transform: scale(1.18);
+}
+input[type="range"].slim:focus-visible {
+  outline: none;
+}
+input[type="range"].slim:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 4px rgb(124 92 255 / 0.45);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
 }

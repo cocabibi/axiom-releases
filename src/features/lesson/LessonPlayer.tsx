@@ -14,6 +14,7 @@ import { errorText, isAbort } from "@/lib/ai";
 import { play } from "@/lib/sound";
 import { cx } from "@/lib/util";
 import { canSpeak, speak, stopSpeaking } from "@/lib/speech";
+import { say, useVoice } from "@/lib/voice";
 import { openFeedback } from "@/lib/feedback";
 
 type Phase = "answering" | "grading" | "checked";
@@ -49,6 +50,12 @@ export function LessonPlayer() {
   }, []);
   const [result, setResult] = useState<CardResult | null>(null);
   const [line, setLine] = useState<{ text: string; mood: Mood } | null>(null);
+  const talkInLessons = useStore((s) => !!s.data.settings.settings.voice?.lessons && s.data.settings.settings.voice.engine !== "off");
+  const voiceSpeaking = useVoice((s) => s.speaking);
+  // Say each reaction out loud when the learner turned that on.
+  useEffect(() => {
+    if (talkInLessons && line?.text && line.mood !== "idle") say(line.text);
+  }, [line?.text]); // eslint-disable-line react-hooks/exhaustive-deps
   const [combo, setCombo] = useState(0);
   const [xp, setXp] = useState(0);
   const [summary, setSummary] = useState<LessonSummary | null>(null);
@@ -253,7 +260,7 @@ export function LessonPlayer() {
   })();
   const missNote = card?.type === "choice" && typeof answer === "number" && !right ? card.misses?.[answer] : null;
 
-  const botMood: Mood = phase === "grading" ? "think" : (line?.mood ?? "idle");
+  const botMood: Mood = phase === "grading" ? "think" : voiceSpeaking && (line?.mood ?? "idle") === "idle" ? "talk" : (line?.mood ?? "idle");
   const botLine = phase === "grading" ? "Let me check that…" : line?.text;
   const cardText = !card
     ? ""

@@ -325,7 +325,24 @@ app.on("second-instance", () => {
 app.whenReady().then(async () => {
   // macOS needs an app menu for Cmd+Q and Cmd+C/V; Windows and Linux use none.
   Menu.setApplicationMenu(process.platform === "darwin" ? Menu.buildFromTemplate([{ role: "appMenu" }, { role: "editMenu" }, { role: "windowMenu" }]) : null);
-  session.defaultSession.setPermissionRequestHandler((_wc, permission, cb) => cb(permission === "clipboard-sanitized-write" || permission === "clipboard-read"));
+  // Clipboard, and the microphone for voice mode (audio only, Axiom's own pages only).
+  session.defaultSession.setPermissionRequestHandler((_wc, permission, cb, details) => {
+    if (permission === "clipboard-sanitized-write" || permission === "clipboard-read") return cb(true);
+    if (permission === "media") {
+      const own = !!origin && String(details?.requestingUrl || details?.securityOrigin || "").startsWith(origin);
+      const audioOnly = Array.isArray(details?.mediaTypes) && details.mediaTypes.length > 0 && details.mediaTypes.every((t) => t === "audio");
+      if (!own || !audioOnly) return cb(false);
+      if (process.platform === "darwin") {
+        const { systemPreferences } = require("electron");
+        return void systemPreferences
+          .askForMediaAccess("microphone")
+          .then(cb)
+          .catch(() => cb(false));
+      }
+      return cb(true);
+    }
+    cb(false);
+  });
   try {
     await startServer();
   } catch (e) {

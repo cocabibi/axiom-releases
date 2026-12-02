@@ -42556,6 +42556,20 @@ function tempImage(prefix, im) {
   fs.writeFileSync(f, Buffer.from(im.data, "base64"));
   return f;
 }
+function jwtClaims(t) {
+  try {
+    const part = String(t || "").split(".")[1];
+    if (!part) return null;
+    return JSON.parse(Buffer.from(part.replace(/-/g, "+").replace(/_/g, "/"), "base64").toString("utf8"));
+  } catch {
+    return null;
+  }
+}
+function whoFromClaims(c) {
+  if (!c || typeof c !== "object") return void 0;
+  const v = c.email || c.preferred_username || c.name || c["https://api.openai.com/profile"]?.email;
+  return typeof v === "string" && v ? v : void 0;
+}
 var rm = (f) => {
   try {
     fs.rmSync(f, { force: true });
@@ -42633,7 +42647,8 @@ async function claudeStatus() {
   }
   const signedIn = j ? !!j.loggedIn : /logged in/i.test(r.out) && !/not logged in/i.test(r.out);
   const plan = j?.subscriptionType ? String(j.subscriptionType) : void 0;
-  return { ...base, installed: true, signedIn, plan, action: signedIn ? null : "sign_in", detail: signedIn ? `Signed in${plan ? ` \xB7 ${plan} plan` : ""}` : "Installed, signed out", exe };
+  const who = signedIn ? (j?.email || j?.emailAddress || j?.account?.email || void 0) : void 0;
+  return { ...base, installed: true, signedIn, plan, who, action: signedIn ? null : "sign_in", detail: signedIn ? `Signed in${plan ? ` \xB7 ${plan} plan` : ""}` : "Installed, signed out", exe };
 }
 function claudeError(text2) {
   const t = String(text2 || "Claude returned an error.");
@@ -42745,7 +42760,12 @@ async function codexStatus() {
 ${r.err}`;
   const how = /Logged in using ([^\r\n]+)/i.exec(all)?.[1]?.trim();
   const signedIn = r.code === 0 && !!how && !/not logged in/i.test(all);
-  return { ...base, installed: true, signedIn, plan: how, action: signedIn ? null : "sign_in", detail: signedIn ? `Signed in using ${how}` : "Installed, signed out", exe };
+  let who;
+  if (signedIn) {
+    const auth = readJson(path.join(codexHome(), "auth.json"));
+    who = whoFromClaims(jwtClaims(auth?.tokens?.id_token));
+  }
+  return { ...base, installed: true, signedIn, plan: how, who, action: signedIn ? null : "sign_in", detail: signedIn ? `Signed in using ${how}` : "Installed, signed out", exe };
 }
 var codexFeatureCache = /* @__PURE__ */ new Map();
 async function codexDisableFlags(exe) {
@@ -42878,7 +42898,8 @@ async function geminiStatus() {
     return { ...base, installed: false, signedIn: false, action: npm ? "install" : null, detail: npm ? "Not set up yet (one-time install + Google sign-in)" : "Needs Node.js first (nodejs.org), then one click here", installUrl: npm ? void 0 : "https://nodejs.org" };
   }
   const signedIn = exists(path.join(geminiHome(), "oauth_creds.json")) || !!process.env.GEMINI_API_KEY;
-  return { ...base, installed: true, signedIn, action: signedIn ? null : "sign_in", detail: signedIn ? "Signed in with Google" : "Installed, not signed in" };
+  const active = signedIn ? readJson(path.join(geminiHome(), "google_accounts.json"))?.active : null;
+  return { ...base, installed: true, signedIn, who: typeof active === "string" && active ? active : void 0, action: signedIn ? null : "sign_in", detail: signedIn ? "Signed in with Google" : "Installed, not signed in" };
 }
 function geminiError(text2) {
   const t = String(text2 || "Gemini returned an error.");
@@ -43011,7 +43032,8 @@ async function grokStatus() {
     choices = await grokModels(await grokAccessToken());
   } catch {
   }
-  return { ...base, signedIn: true, ...choices, action: null, detail: "Signed in with your xAI account" };
+  const who = whoFromClaims(jwtClaims(t.id_token)) || whoFromClaims(jwtClaims(t.access_token));
+  return { ...base, signedIn: true, ...choices, who, action: null, detail: "Signed in with your xAI account" };
 }
 async function grokSignIn() {
   if (grokPending && Date.now() < grokPending.expiresAt) return { started: true, url: grokPending.url, userCode: grokPending.userCode, message: "Approve the sign-in in your browser." };
@@ -43032,7 +43054,7 @@ async function grokSignIn() {
         continue;
       }
       if (p.ok && p.j.access_token) {
-        saveGrok({ access_token: p.j.access_token, refresh_token: p.j.refresh_token, expires_at: Date.now() + (p.j.expires_in ?? 21600) * 1e3, scope: p.j.scope });
+        saveGrok({ access_token: p.j.access_token, refresh_token: p.j.refresh_token, id_token: p.j.id_token, expires_at: Date.now() + (p.j.expires_in ?? 21600) * 1e3, scope: p.j.scope });
         grokModelCache = null;
         break;
       }
@@ -43186,7 +43208,33 @@ async function signOut(account2) {
     rm(grokFile());
     return { ok: true };
   }
-  throw new BridgeError("unsupported", "Sign out of this account in its own app.");
+  if (account2 === "claude") {
+    const exe = findClaude();
+    if (!exe) return { ok: true };
+    const r = await runQuick(exe, ["auth", "logout"], 3e4);
+    if (r.code !== 0 && !/not logged in|logged out/i.test(`${r.out}${r.err}`)) throw new BridgeError("failed", `Claude didn't sign out: ${(r.err || r.out).trim().slice(0, 200)}`);
+    return { ok: true };
+  }
+  if (account2 === "chatgpt") {
+    const exe = findCodex();
+    if (!exe) return { ok: true };
+    const r = await runQuick(exe, ["logout"], 3e4);
+    if (r.code !== 0 && !/not logged in|logged out|successfully/i.test(`${r.out}${r.err}`)) throw new BridgeError("failed", `ChatGPT didn't sign out: ${(r.err || r.out).trim().slice(0, 200)}`);
+    return { ok: true };
+  }
+  if (account2 === "gemini") {
+    rm(path.join(geminiHome(), "oauth_creds.json"));
+    const accounts = readJson(path.join(geminiHome(), "google_accounts.json"));
+    if (accounts && typeof accounts === "object" && accounts.active) {
+      const old = Array.isArray(accounts.old) ? accounts.old : [];
+      try {
+        fs.writeFileSync(path.join(geminiHome(), "google_accounts.json"), JSON.stringify({ ...accounts, active: null, old: [...new Set([...old, accounts.active])] }, null, 2));
+      } catch {
+      }
+    }
+    return { ok: true };
+  }
+  throw new BridgeError("unknown_account", `Unknown account "${account2}".`);
 }
 var ACCOUNT_IDS = ["claude", "chatgpt", "gemini", "grok"];
 var cache = null;
@@ -43325,13 +43373,28 @@ server.registerTool(
 server.registerTool(
   "sign_out",
   {
-    title: "Sign out (Grok only)",
-    description: "Forgets the Grok sign-in stored by Axiom. Other accounts are signed out in their own apps.",
+    title: "Sign out of an account",
+    description: "Signs this computer out of the account (Grok, Claude, ChatGPT or Gemini).",
     inputSchema: { account }
   },
   async ({ account: a }) => {
     try {
       return text(JSON.stringify(await signOut(a)));
+    } catch (e) {
+      return fail(e);
+    }
+  }
+);
+server.registerTool(
+  "grok_token",
+  {
+    title: "Grok access token",
+    description: "A fresh access token for the signed-in Grok account, for Axiom's own voice calls.",
+    inputSchema: {}
+  },
+  async () => {
+    try {
+      return text(JSON.stringify({ token: await grokAccessToken(), api: XAI.api }));
     } catch (e) {
       return fail(e);
     }

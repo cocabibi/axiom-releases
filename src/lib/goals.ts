@@ -1,6 +1,7 @@
 // Building a goal's learning path with the mapper prompt.
 import type { Concept, ConceptKind, Goal, Model } from "@shared/types";
 import { completeArrayItems, parseJsonLoose, partialStringField } from "@shared/json";
+import { orderGoal } from "@shared/path";
 import { ask, prompt } from "./ai";
 import { useStore } from "./store";
 import { uid } from "./util";
@@ -121,6 +122,8 @@ function absorbBatch(goalId: string, r: MapResult, d: { model: Model }) {
     const order = goal.units.flatMap((u) => u.conceptIds);
     goal.plan = [...new Set([...order, ...goal.plan])];
   }
+  // Never teach an idea before the ones it builds on.
+  orderGoal(goal, d.model.concepts);
   if (r.title && !goal.title.trim()) goal.title = r.title;
   if (r.summary && !goal.summary) goal.summary = r.summary;
   if (r.capstone && !goal.capstone) goal.capstone = r.capstone;

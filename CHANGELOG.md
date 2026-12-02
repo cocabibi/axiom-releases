@@ -1,5 +1,33 @@
 # Changelog
 
+## 2.2.0
+
+### Voice
+- Talk to your bot. Tap **Talk** in any chat (or "Talk out loud instead" on a new one): it listens, answers out loud, then listens again. Tap the bot to interrupt.
+- Your bot speaks with Grok's voices, using your Grok sign-in or xAI key. Pick a voice on My bot → Voice and hear it right away. Without Grok it uses your computer's voice.
+- Optional: read chat replies out loud as they arrive, and say reactions out loud during lessons. Read-aloud on lesson cards uses the same voice.
+
+### My bot, redesigned
+- No more preset picker. Your bot stands on the page, left of the controls, with tabs for Body, Colors, Wear, Voice and Personality.
+- Every accessory can be moved, sized, stretched and turned on the X, Y and Z axes.
+- All accessories were rebuilt to sit right on every body shape: a real baseball cap with a curved brim, hats that rest on the head without poking through, glasses that sit on the face with arms tucked in, ties and bow ties that follow the body's curve, ears and horns placed on the slopes of pointed heads, and a new handlebar mustache.
+- Stretching the body no longer squashes the eyes or accessories.
+
+### Paths teach from the ground up
+- Lessons are always ordered so nothing comes before what it builds on. If a path saved a formula for the end but an earlier lesson needed it, the formula moves up. Existing paths are fixed automatically.
+- Each lesson knows what's coming later in the path and doesn't jump ahead.
+
+### First launch
+- A new welcome: your bot asks what you want to learn, why, how much you already know, your daily goal, how it should look and talk, and connects a model. Then a short guided tour shows where everything is, and your first goal is ready to build. Replay the tour from Settings → About.
+
+### Accounts and sync
+- Switch account and Sign out for Grok, ChatGPT, Claude and Gemini. Each card shows which account is signed in when the provider shares it.
+- Forget a saved API key from the recently used list.
+- Your bot, voice, daily goal, lesson length, accessibility and prompt settings now sync between computers. API keys, sign-ins and the model you picked stay on each computer.
+
+### Everything else
+- An open-source license list and a legal section in Settings → About, with full credit for photos and simulations.
+
 ## 2.1.2
 
 - Wide bodies like the prism now fit inside their frame instead of spilling onto the text below.
@@ -57,13 +85,13 @@
 A rebuild from a clean source tree. Your goals, concepts, chats, streak, sync folder and Grok sign-in carry over.
 
 ### Learn
-- Home is a path, like Duolingo: units of lessons that wind down the page, a START marker on the next one, a crown on what you've mastered, and a refresh icon on what's slipping.
+- Home is a path: units of lessons that wind down the page, a START marker on the next one, a crown on what you've mastered, and a refresh icon on what's slipping.
 - Tap any lesson to see what it is, how well you know it, and what it builds on. Locked lessons can be jumped to.
 - New goals show their concepts appearing live while the path is built. Big goals keep mapping in the background.
 - Daily goal is now XP (Casual 10 to Insane 100). Streaks count days with any lesson or review, and the streak is rebuilt from your history so it is never undercounted.
 
 ### Lessons (teacher mode, rebuilt)
-- One card at a time with a pinned Check button and a green or red feedback bar, like Brilliant.
+- One card at a time with a pinned Check button and a green or red feedback bar.
 - Card types: predict (guess first), teach (with diagrams, interactive plots with sliders, photos and simulations), multiple choice, typed answers, put-in-order, explain in your own words, and a recap.
 - The first card shows in seconds because the lesson streams in.
 - Answers are checked instantly where possible. Numbers accept any equivalent form (`35/5`, `7`, `seven`).

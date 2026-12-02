@@ -4,6 +4,7 @@ import type { Concept, Goal, Model } from "@shared/types";
 import { completeArrayItems, partialStringField } from "@shared/json";
 import { REVIEW_PROMPT, REPAIR_PROMPT } from "@shared/prompts";
 import { tryNumber } from "@shared/mathexpr";
+import { comesBefore, comesLater } from "@shared/path";
 import { ask, askJson, learnerContext, prompt, styleInstructions } from "./ai";
 import { applyEvidence, chooseStyle, logActivity, markKnown, rewardStyle, scheduleReview, touchStreak, XP, addXp, type LessonStyle } from "./learning";
 import { useStore } from "./store";
@@ -184,12 +185,24 @@ export function lessonContext(model: Model, concept: Concept, goal?: Goal, cardC
     .join("\n");
   const misc = concept.misconceptions.slice(-5).map((m) => `- ${m}`).join("\n");
   const seen = concept.evidence.length;
+  const names = (ids: string[]) =>
+    ids
+      .map((id) => model.concepts[id])
+      .filter(Boolean)
+      .map((c) => `- ${c.name}`)
+      .join("\n");
+  const before = goal ? names(comesBefore(goal, concept.id)) : "";
+  const later = goal ? names(comesLater(goal, concept.id)) : "";
   return [
     goal ? `GOAL: ${goal.title}${goal.summary ? `: ${goal.summary}` : ""}` : "",
     `CONCEPT TO TEACH: ${concept.name} (${concept.id}): ${concept.summary}`,
     `Kind: ${concept.kind}. Difficulty ${concept.difficulty} of 5.`,
     `LEARNER'S CURRENT MASTERY: ${pct(concept.mastery)} (${concept.status}${seen ? `, ${seen} answers so far` : ", first time seeing it"}).`,
     prereqs ? `BUILDS ON:\n${prereqs}` : "",
+    before ? `ALREADY COVERED EARLIER IN THIS PATH (you may use these):\n${before}` : "",
+    later
+      ? `COMES LATER IN THIS PATH (do not teach or rely on these yet; at most mention that one is coming):\n${later}\nTeach this concept from the ground up using only what is listed above. If this idea has a formula or rule, build it here from the idea itself before using it.`
+      : "",
     chains ? `WHAT THEY HAVE SHOWN BEFORE:\n${chains}` : "",
     misc ? `KNOWN MISCONCEPTIONS TO REPAIR:\n${misc}` : "",
     style ? `STYLE FOR THIS LESSON: ${styleInstructions(style)}` : "",

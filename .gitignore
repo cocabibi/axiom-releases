@@ -6,3 +6,6 @@ release/
 *.exe
 *.log
 .env*
+
+# Written by scripts/notices.mjs during the build.
+public/THIRD_PARTY_NOTICES.txt

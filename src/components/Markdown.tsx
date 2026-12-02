@@ -131,7 +131,7 @@ function Sim({ id }: { id: string }) {
     <div className="my-3 overflow-hidden rounded-2xl border border-line bg-[#09090a]">
       <iframe src={src} title={sim} className="aspect-video w-full" sandbox="allow-scripts allow-same-origin" allow="fullscreen" />
       <a href={src} target="_blank" rel="noreferrer" className="flex items-center gap-1.5 px-4 py-2 text-[13px] text-dim hover:text-ink">
-        PhET: {sim} <ExternalLink size={12} />
+        PhET Interactive Simulations, University of Colorado Boulder: {sim} <ExternalLink size={12} />
       </a>
     </div>
   );

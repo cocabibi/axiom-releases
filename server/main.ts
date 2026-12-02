@@ -11,6 +11,7 @@ import { resourcesDir, staticDir } from "./paths";
 import { runChat, listModels } from "./llm";
 import { bridge } from "./bridge";
 import * as sync from "./sync";
+import * as voice from "./voice";
 
 const VERSION = process.env.AXIOM_VERSION || "2.0.0";
 const req = createRequire(__filename);
@@ -338,6 +339,32 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
       return send(res, 200, JSON.parse(r.text || "{}"));
     } catch (e) {
       return send(res, 200, { error: e instanceof Error ? e.message : String(e) });
+    }
+  }
+
+  if (p === "/api/voice/status" && m === "GET") return send(res, 200, await voice.status(url.searchParams.get("refresh") === "1"));
+  if (p === "/api/voice/voices" && m === "GET") {
+    try {
+      return send(res, 200, { voices: await voice.voices() });
+    } catch (e) {
+      return send(res, 200, { voices: [], error: e instanceof Error ? e.message : String(e) });
+    }
+  }
+  if (p === "/api/voice/speak" && m === "POST") {
+    try {
+      const { audio, type } = await voice.speak(await readJsonBody(req));
+      res.writeHead(200, { "content-type": type.startsWith("audio/") ? type : "audio/mpeg", "content-length": String(audio.length), "cache-control": "no-store" });
+      return res.end(audio);
+    } catch (e) {
+      return send(res, e instanceof voice.VoiceError ? e.status : 500, { error: e instanceof Error ? e.message : String(e) });
+    }
+  }
+  if (p === "/api/voice/listen" && m === "POST") {
+    try {
+      const audio = await readBody(req, 25 * 1024 * 1024);
+      return send(res, 200, await voice.listen(audio, String(req.headers["content-type"] || "audio/webm")));
+    } catch (e) {
+      return send(res, e instanceof voice.VoiceError ? e.status : 500, { error: e instanceof Error ? e.message : String(e) });
     }
   }
 

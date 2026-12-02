@@ -12,12 +12,14 @@ Axiom is free. If it helps you learn, you can [buy me a coffee](https://buymeaco
 
 ## Highlights
 
-- **3D companions** that float, blink, follow your cursor and react to every answer. Pick from six, then make it yours: body shape, a color for every part, width, height and depth, and accessories like hats, glasses, headphones and bow ties. Choose how it talks too: Socratic, coach, hype, unhinged, or your own custom tone.
-- **A learning path for any goal**, with nothing locked. A 2-minute level check skips what you already know, and the coach tells you what to do next.
+- **A 3D companion you design**: body shape, a color for every part, width, height and depth, and accessories like caps, top hats, glasses, headphones and bow ties that you can move, size and turn on every axis. It floats, blinks, follows your cursor and reacts to every answer. Choose how it talks too: Socratic, coach, hype, unhinged, or your own custom tone.
+- **Voice mode**: talk to your bot and it talks back in Grok's voices (with a Grok sign-in or an xAI key), or your computer's voice.
+- **A learning path for any goal**, taught from the ground up: no lesson comes before what it builds on, and nothing is locked. A 2-minute level check skips what you already know, and the coach tells you what to do next.
 - **Interactive lessons**: predict, teach, multiple choice, typed answers, put in order, explain in your own words. Instant checking, "explain differently", warm-ups on older ideas, missed questions come back.
 - **A tutor that remembers you**: your interests, your class, what trips you up. You can see and delete everything it remembers.
 - **Spaced-repetition reviews**, a library of every concept, and stats on how you actually learn best.
 - **Any AI**: Grok, ChatGPT, Claude or Gemini sign-in, an API key, or a model running on your own computer (Ollama, LM Studio and more), fully offline.
+- **Sync**: goals, progress, chats, your bot and your preferences follow you between computers. API keys and sign-ins stay on each one.
 - **Accessible**: text size, high contrast, read-aloud, full keyboard support.
 
 Updating from 1.x keeps your goals, progress, chats, streak and Grok sign-in. See [CHANGELOG.md](CHANGELOG.md).
@@ -33,18 +35,21 @@ npm run dev       # local server + Vite at http://localhost:5173 (data in ./.dev
 npm test          # unit tests
 npm run dist:win  # build the Windows installer into release/ (dist:mac and dist:linux on those systems)
 npm run icons     # redraw the app icon from scripts/make-icons.mjs
+npm run notices   # list the licenses of bundled packages (also runs on every build)
 ```
 
 | Path | What it is |
 | --- | --- |
 | `src/features/learn` | The path, goal switcher, new goal |
 | `src/features/lesson` | The lesson player: cards, grading, feedback, retries, completion |
-| `src/features/bot` | My bot: companions, the customizer, vibes, traits, live preview |
+| `src/features/bot` | My bot: body, colors, accessories, voice, personality, live preview |
+| `src/features/voice`, `src/lib/voice.ts`, `server/voice.ts` | Voice mode and speech (xAI text to speech and speech to text) |
+| `src/features/onboarding` | First-launch setup and the guided tour |
 | `src/components/bot3d` | The 3D companion renderer: bodies, accessories, animation |
 | `src/features/chat`, `review`, `knowledge`, `progress`, `settings` | The other screens |
 | `src/lib/learning.ts` | Mastery, FSRS scheduling, explanation-style bandit, XP, streaks |
 | `src/lib/lesson.ts` | Lesson generation (streamed), card checks, grading |
-| `shared/` | Data types, prompts, companions and tones, JSON repair, math parser, sync merge |
+| `shared/` | Data types, prompts, companions and tones, path order, JSON repair, math parser, sync merge |
 | `server/` | Local API on 127.0.0.1: data files, model calls, accounts bridge, files, sync |
 | `electron/` | Desktop window, auto-update, save on close |
 | `resources/mcp` | Account bridge (Grok, ChatGPT, Claude, Gemini) and Axiom's MCP server for other AIs |
@@ -52,7 +57,9 @@ npm run icons     # redraw the app icon from scripts/make-icons.mjs
 | `public/ti84` | TI-84 Plus CE emulator (MIT, bring your own ROM) |
 | `docs/` | Teaching methodology (LearnHarness) |
 
-Pushing a tag like `v2.1.0` runs `.github/workflows/build.yml`, which builds the Windows, macOS and Linux installers and attaches them to that release.
+Pushing a tag like `v2.2.0` runs `.github/workflows/build.yml`, which builds the Windows, macOS and Linux installers and attaches them to that release.
+
+Open-source licenses for everything bundled are in Settings → About in the app. Privacy: [PRIVACY.md](PRIVACY.md).
 
 Data lives in `~/.axiom` (`model.json`, `sessions.json`, `settings.json`, `images/`), written atomically with a `.bak` copy.
 

@@ -2,6 +2,8 @@ import { create } from "zustand";
 import { produce, setAutoFreeze } from "immer";
 import type { AppState } from "@shared/types";
 import { emptyState, normalizeState } from "@shared/defaults";
+import { orderGoal } from "@shared/path";
+import { prefsKey } from "@shared/merge";
 import { getJson, sendJson } from "./api";
 import { addDays, dayKey, debounce } from "./util";
 import { statusFor } from "./learning";
@@ -95,6 +97,8 @@ export const useStore = create<Store>((set, get) => ({
       const data = normalizeState(raw);
       // Statuses written by 1.x used different rules; derive them from the evidence.
       for (const c of Object.values(data.model.concepts)) c.status = statusFor(c);
+      // Paths mapped before lessons were ordered by what they build on get fixed here.
+      for (const g of Object.values(data.model.goals)) orderGoal(g, data.model.concepts);
       // 1.x logged daily "checks"; turn those days into XP and answer counts once.
       const xp = (data.settings.xp ??= { total: 0, byDay: {} });
       for (const [day, log] of Object.entries(data.model.learner.daily ?? {})) {
@@ -132,9 +136,14 @@ export const useStore = create<Store>((set, get) => ({
   },
 
   mutate(parts, fn) {
-    const next = produce(get().data, (d) => {
+    const prev = get().data;
+    const next = produce(prev, (d) => {
       fn(d);
     });
+    // Note when a preference that syncs to other devices changed.
+    if (parts.includes("settings") && next.settings.settings !== prev.settings.settings && prefsKey(next.settings.settings) !== prefsKey(prev.settings.settings)) {
+      next.settings.settings.prefsUpdatedAt = Date.now();
+    }
     for (const p of parts) dirty.add(p);
     set({ data: next });
     scheduleSave(get, set);

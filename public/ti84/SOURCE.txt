@@ -4,4 +4,8 @@ Rebuild: core -> wasm-pack build --target web --release; copy pkg to web/src/emu
 Commit:
 eb90c33cfaebd19fbd0fea9c06a359e3efaf54c2
 
-DUMP.8xp: CEmu's ROM dumper program for the calculator, GPL-3.0, from https://github.com/CE-Programming/CEmu (source: gui/qt/romselection.cpp).
+DUMP.8xp: CEmu's ROM dumper program for the calculator, GPL-3.0 (full text in DUMP-GPL-3.0.txt).
+Source: https://github.com/CE-Programming/CEmu (gui/qt/romselection.cpp). It is shipped unmodified.
+
+No calculator ROM is included. Axiom only runs a ROM that you dump from your own calculator.
+TI-84 Plus CE is a trademark of Texas Instruments. Axiom is not affiliated with Texas Instruments.

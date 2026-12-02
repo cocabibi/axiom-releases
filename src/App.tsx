@@ -21,6 +21,7 @@ const ProgressView = lazy(() => import("./features/progress/ProgressView").then(
 const BotView = lazy(() => import("./features/bot/BotView").then((m) => ({ default: m.BotView })));
 const SettingsView = lazy(() => import("./features/settings/SettingsView").then((m) => ({ default: m.SettingsView })));
 const Onboarding = lazy(() => import("./features/onboarding/Onboarding").then((m) => ({ default: m.Onboarding })));
+const Tour = lazy(() => import("./features/onboarding/Tour").then((m) => ({ default: m.Tour })));
 const CalculatorPanel = lazy(() => import("./features/calculator/CalculatorPanel").then((m) => ({ default: m.CalculatorPanel })));
 
 function Loading() {
@@ -37,6 +38,7 @@ export function App() {
   const load = useStore((s) => s.load);
   const view = useStore((s) => s.view);
   const onboarded = useStore((s) => s.data.settings.settings.onboarded);
+  const toured = useStore((s) => s.data.settings.settings.toured !== false);
   const reduced = useStore((s) => s.data.settings.settings.reducedMotion);
   const textScale = useStore((s) => Number(s.data.settings.settings.textScale) || 1);
   const highContrast = useStore((s) => !!s.data.settings.settings.highContrast);
@@ -57,6 +59,9 @@ export function App() {
   }, [textScale, highContrast]);
   useSync(ready);
   useInbox(ready);
+  useEffect(() => {
+    if (ready) void import("./lib/voice").then((m) => m.checkVoice());
+  }, [ready]);
   useEffect(() => {
     if (ready || loadError) hideBoot();
   }, [ready, loadError]);
@@ -111,6 +116,11 @@ export function App() {
       {run && (
         <Suspense fallback={<div className="fixed inset-0 z-40 bg-black" />}>
           <LessonPlayer key={run.id} />
+        </Suspense>
+      )}
+      {!toured && !run && (
+        <Suspense fallback={null}>
+          <Tour />
         </Suspense>
       )}
       <Toasts />

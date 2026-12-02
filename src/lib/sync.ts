@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { create } from "zustand";
-import { mergeSync, type Snapshot, type SyncData } from "@shared/merge";
+import { applyPrefs, mergeSync, pickPrefs, type Snapshot, type SyncData } from "@shared/merge";
 import { getJson, sendJson } from "./api";
 import { useStore } from "./store";
 
@@ -35,6 +35,7 @@ function localData(): SyncData {
     streak: d.settings.streak,
     xp: d.settings.xp,
     processedInbox: d.settings.processedInbox,
+    prefs: { at: d.settings.settings.prefsUpdatedAt ?? 0, prefs: pickPrefs(d.settings.settings) },
   };
 }
 
@@ -43,7 +44,7 @@ function fingerprint(x: SyncData) {
   for (const g of Object.values(x.goals)) n += g.updatedAt % 100000;
   for (const c of Object.values(x.concepts)) n += c.updatedAt % 100000;
   for (const s of Object.values(x.sessions)) n += (s.updatedAt % 100000) + s.messages.length;
-  return `${Object.keys(x.goals).length}:${Object.keys(x.concepts).length}:${Object.keys(x.sessions).length}:${Object.keys(x.tombstones).length}:${n}:${x.xp?.total ?? 0}`;
+  return `${Object.keys(x.goals).length}:${Object.keys(x.concepts).length}:${Object.keys(x.sessions).length}:${Object.keys(x.tombstones).length}:${n}:${x.xp?.total ?? 0}:${x.prefs?.at ?? 0}`;
 }
 
 let lastPushed = "";
@@ -72,6 +73,14 @@ export async function syncNow(force = false) {
         if (merged.xp) d.settings.xp = merged.xp;
         d.settings.processedInbox = merged.processedInbox ?? d.settings.processedInbox;
       });
+    }
+    // Newer preferences from another device (your bot, voice, goals, accessibility).
+    const mine = useStore.getState().data.settings.settings.prefsUpdatedAt ?? 0;
+    if (merged.prefs && merged.prefs.at > mine) {
+      const remote = merged.prefs;
+      useStore.getState().mutate(["settings"], (d) => applyPrefs(d.settings.settings, remote.prefs));
+      // Keep the other device's time, so this change isn't sent back as new.
+      useStore.getState().mutate(["settings"], (d) => void (d.settings.settings.prefsUpdatedAt = remote.at));
     }
     const now = localData();
     const fp = fingerprint(now);

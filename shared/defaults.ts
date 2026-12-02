@@ -1,4 +1,4 @@
-import type { AppState, Learner, Model, Provider, Settings, SettingsFile, SessionsFile, Streak } from "./types";
+import type { AppState, Learner, Model, Provider, Settings, SettingsFile, SessionsFile, Streak, VoiceSettings } from "./types";
 import { normalizeCompanion } from "./companions";
 
 export const SETTINGS_VERSION = 2;
@@ -43,7 +43,21 @@ export function defaultSettings(): Settings {
     reducedMotion: false,
     onboarded: false,
     syncEnabled: true,
+    voice: defaultVoice(),
     settingsVersion: SETTINGS_VERSION,
+  };
+}
+
+export const defaultVoice = (): VoiceSettings => ({ engine: "grok", replies: false, lessons: false });
+
+export function normalizeVoice(raw: unknown): VoiceSettings {
+  const d = defaultVoice();
+  if (!isObj(raw)) return d;
+  const r = raw as Partial<VoiceSettings>;
+  return {
+    engine: r.engine === "system" || r.engine === "off" || r.engine === "grok" ? r.engine : d.engine,
+    replies: typeof r.replies === "boolean" ? r.replies : d.replies,
+    lessons: typeof r.lessons === "boolean" ? r.lessons : d.lessons,
   };
 }
 
@@ -202,6 +216,10 @@ export function normalizeState(raw: Partial<{ model: unknown; sessions: unknown;
     // Someone with goals has clearly used Axiom before.
     onboarded: typeof sIn.onboarded === "boolean" ? sIn.onboarded : Object.keys(model.goals).length > 0,
     syncEnabled: typeof sIn.syncEnabled === "boolean" ? sIn.syncEnabled : true,
+    voice: normalizeVoice(sIn.voice),
+    // People who set Axiom up before the tour existed don't need it.
+    toured: typeof sIn.toured === "boolean" ? sIn.toured : sIn.onboarded === true || Object.keys(model.goals).length > 0,
+    prefsUpdatedAt: typeof sIn.prefsUpdatedAt === "number" ? sIn.prefsUpdatedAt : 0,
     settingsVersion: SETTINGS_VERSION,
   };
   const streakIn = isObj(fRaw.streak) ? (fRaw.streak as Partial<Streak>) : {};

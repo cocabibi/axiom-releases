@@ -79,6 +79,12 @@ Concepts are units of understanding (an idea, mechanism or skill that a question
 
 Group the concepts into units of 3 to 7 concepts, in learning order. Each unit has a short motivating title (max 5 words), like a chapter in a course app.
 
+ORDER FROM THE GROUND UP. The path is taught in exactly the order of the units and of the ids inside each unit, so:
+- Every concept comes after all of its prereqs. Never list an idea before the ideas it uses.
+- Start with the plain idea and hands-on counting or examples, then the rule or formula that captures it, then uses of the rule, then harder cases. A formula is its own concept placed right after the idea it summarizes, never saved for the end and never taught before the idea.
+- No "formula sheet", "summary", "review" or "putting it together" unit at the end that introduces new rules. A final unit may only combine ideas already taught.
+- Example for permutations: counting arrangements by listing them, then the multiplication principle, then factorial, then the permutation formula, then permutations with repeated items, then combinations as permutations divided by the orders.
+
 Return ONLY a JSON object, no prose:
 {
   "title": "short goal title (max 6 words)",
