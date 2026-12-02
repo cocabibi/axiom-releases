@@ -1,38 +1,49 @@
-# Axiom for Windows
+# Axiom
 
-Installers and the update feed for **Axiom**, an adaptive learning partner.
+An adaptive learning partner for Windows. Tell it a goal, and it builds a path of bite-sized lessons, teaches one idea at a time in the voice of a bot you design, and schedules reviews right before you'd forget.
 
-Download the latest `Axiom-Setup-*.exe` from [Releases](https://github.com/cocabibi/axiom-releases/releases). Installed copies update themselves.
+**Download:** grab the latest `Axiom-Setup-*.exe` from [Releases](https://github.com/cocabibi/axiom-releases/releases). Installed copies update themselves.
 
-## 1.4.5 / 1.4.4 highlights
+## 2.0 highlights
 
-- Attach **PDFs and text files**, not only images
-- Teaching follows the **LearnHarness** method by default (probe → plan → one step at a time)
-- Startup no longer asks how you think you learn best
+- **Learn path:** units of lessons that wind down the page, a START marker on the next one, crowns on what you've mastered.
+- **Lessons rebuilt:** predict, teach, multiple choice, typed answers, put in order, explain in your own words, recap. Instant checking, "Explain differently", missed questions come back, XP and streaks.
+- **My bot:** six companions (Nova, Orin, Rook, Pixel, Vega, Bolt), nine vibes from Socratic to Unhinged, or write your own tone. Tune humor, warmth, length, challenge and formality.
+- **Review, Knowledge, Progress:** spaced repetition, a library of every concept, and stats on how you actually learn best.
+- **Your accounts:** Grok, ChatGPT, Claude or Gemini sign-in, or any API key, including local models.
 
-## Source notes
+Updating from 1.x keeps your goals, progress, chats, streak and Grok sign-in. See [CHANGELOG.md](CHANGELOG.md).
 
-Full app source originally lived on the build machine (`Desktop/axiom`). This repo keeps:
+## Source
 
-- `src/agent/prompts/` — LearnHarness tutor doctrine used in 1.4.4+
-- `src/lib/attachments.ts` — image + PDF/text attachment helpers
-- `docs/teaching-methodology.md` — teaching theory
-- `scripts/patch-release.mjs` — how 1.4.4 was applied onto the 1.4.3 build
+2.0 is a full rewrite with the complete source in this repo: a React app (Vite, Tailwind, zustand), a small local Node server, and an Electron shell.
 
-Teaching methodology reference: [LearnHarness](https://github.com/amosblomqvist/learnharness).
+```powershell
+npm install
+npm run mock      # optional fake model at http://127.0.0.1:4399/v1 for testing
+npm run dev       # local server + Vite at http://localhost:5173 (data in ./.dev-data)
+npm test          # unit tests
+npm run dist:win  # build the Windows installer into release/
+```
 
-Goals and chats follow the Grok, ChatGPT, Claude, or Gemini account connected through MCP. Sign in to that same account on another computer. A Grok sign-in stores the history on that xAI account. ChatGPT, Claude, and Gemini sync when both computers share OneDrive, Dropbox, or Google Drive. Settings stay on each device.
+| Path | What it is |
+| --- | --- |
+| `src/features/learn` | The path, goal switcher, new goal |
+| `src/features/lesson` | The lesson player: cards, grading, feedback, retries, completion |
+| `src/features/bot` | My bot: companions, vibes, traits, custom tone, live preview |
+| `src/features/chat`, `review`, `knowledge`, `progress`, `settings` | The other screens |
+| `src/lib/learning.ts` | Mastery, FSRS scheduling, explanation-style bandit, XP, streaks |
+| `src/lib/lesson.ts` | Lesson generation (streamed), card checks, grading |
+| `shared/` | Data types, prompts, companions and tones, JSON repair, math parser, sync merge |
+| `server/` | Local API on 127.0.0.1: data files, model calls, accounts bridge, files, sync |
+| `electron/` | Desktop window, auto-update, save on close |
+| `resources/mcp` | Account bridge (Grok, ChatGPT, Claude, Gemini) and Axiom's MCP server for other AIs |
+| `resources/server` | School relay shim and account sync helpers |
+| `public/ti84` | TI-84 Plus CE emulator (MIT, bring your own ROM) |
+| `docs/` | Teaching methodology (LearnHarness) |
 
-A finished lesson step follows that same account: the current step, completed concepts, mastery, and new chat messages. A later save on one computer does not wipe a step the other computer already finished. Settings stay on each device.
-
-Latest release: https://github.com/cocabibi/axiom-releases/releases/tag/v1.4.44
+Data lives in `~/.axiom` (`model.json`, `sessions.json`, `settings.json`, `images/`), written atomically with a `.bak` copy.
 
 ## School networks
 
-Model calls are already encrypted. A school filter still sees the host name, such as `api.x.ai` for Grok, and that name is what it blocks. Other models use their own hosts, so a block can depend on which model is selected.
-
-In Settings → Model, the School field takes an https address you control. Axiom sends the same encrypted call there, under `/h/` plus the real host. Leave the field empty at home.
-
-Sign in once on a network that can open the x.ai page. After that, token refresh and the lesson go through the relay. The relay can see the call, so it has to be yours.
-
-The worker to paste is [`school-relay/worker.js`](school-relay/worker.js). A private path in front of the address is fine: `https://your-relay.example.com/some-private-path`.
+Model calls are already encrypted. A school filter still sees the host name, such as `api.x.ai` for Grok, and can block it. In Settings → Model, the School network field takes an https address you control; Axiom sends the same call there under `/h/` plus the real host. Leave it empty at home. The worker to deploy is [`school-relay/worker.js`](school-relay/worker.js).

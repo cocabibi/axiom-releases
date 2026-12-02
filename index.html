@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#000000" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <title>Axiom</title>
+    <style>
+      html, body { background: #000; margin: 0; }
+      #boot { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
+      #boot svg { width: 56px; height: 56px; opacity: 0.9; animation: b 1.2s ease-in-out infinite; }
+      @keyframes b { 50% { opacity: 0.35; transform: scale(0.94); } }
+    </style>
+  </head>
+  <body>
+    <div id="root">
+      <div id="boot">
+        <svg viewBox="0 0 100 100"><path d="M50 8 L96 88 L4 88 Z" fill="none" stroke="#f4f4f5" stroke-width="5" stroke-linejoin="round"/><path d="M27 48 L73 48 L50 88 Z" fill="none" stroke="#f4f4f5" stroke-width="4" stroke-linejoin="round"/></svg>
+      </div>
+    </div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

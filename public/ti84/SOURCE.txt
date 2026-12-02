@@ -1,0 +1,7 @@
+Built from https://github.com/hunterchen7/ti84ce (MIT, see LICENSE.txt), Rust core only.
+Axiom changes: src/App.tsx is a ROM picker that keeps your own ROM in this window; no ROM files, no PWA, no CEmu backend.
+Rebuild: core -> wasm-pack build --target web --release; copy pkg to web/src/emu-core; npx vite build (base ./).
+Commit:
+eb90c33cfaebd19fbd0fea9c06a359e3efaf54c2
+
+DUMP.8xp: CEmu's ROM dumper program for the calculator, GPL-3.0, from https://github.com/CE-Programming/CEmu (source: gui/qt/romselection.cpp).

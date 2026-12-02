@@ -1,5 +1,55 @@
 # Changelog
 
+## 2.0.0
+
+A rebuild from a clean source tree. Your goals, concepts, chats, streak, sync folder and Grok sign-in carry over.
+
+### Learn
+- Home is a path, like Duolingo: units of lessons that wind down the page, a START marker on the next one, a crown on what you've mastered, and a refresh icon on what's slipping.
+- Tap any lesson to see what it is, how well you know it, and what it builds on. Locked lessons can be jumped to.
+- New goals show their concepts appearing live while the path is built. Big goals keep mapping in the background.
+- Daily goal is now XP (Casual 10 to Insane 100). Streaks count days with any lesson or review, and the streak is rebuilt from your history so it is never undercounted.
+
+### Lessons (teacher mode, rebuilt)
+- One card at a time with a pinned Check button and a green or red feedback bar, like Brilliant.
+- Card types: predict (guess first), teach (with diagrams, interactive plots with sliders, photos and simulations), multiple choice, typed answers, put-in-order, explain in your own words, and a recap.
+- The first card shows in seconds because the lesson streams in.
+- Answers are checked instantly where possible. Numbers accept any equivalent form (`35/5`, `7`, `seven`).
+- Wrong answers explain why the choice was tempting. "Explain differently" gives a fresh angle. Missed questions come back at the end.
+- Ask your bot about any card in a side panel, and continue that conversation in Chat.
+- Combo streaks, XP, sounds, confetti, and a summary of what changed in your mastery.
+- Keyboard: 1 to 4 pick, Enter checks and continues, Esc leaves.
+- Lessons adapt: Axiom learns which explanation styles work for you and leans that way.
+
+### My bot (replaces "bot style")
+- Six companions with their own look: Nova, Orin, Rook, Pixel, Vega, Bolt.
+- Nine vibes: Sharp, Socratic, Coach, Playful, Professor, Hype, Unhinged, Simple, or Custom where you write the tone yourself.
+- Name, color, shape, catchphrase, emoji, and sliders for humor, warmth, length, challenge and formality.
+- "Hear it explain something" previews the real voice with your model.
+
+### Everything else
+- Review: due concepts in one quick session, plus what needs a refresh and what's coming up.
+- Knowledge: every concept with mastery, misconceptions, what it builds on and unlocks, and recent answers.
+- Progress: streak, XP, weekly chart, 5-week calendar, achievements, and how you learn best (measured).
+- Chat: math, diagrams, attachments (images, PDFs, notes), edit and resend, try again, search, automatic titles and long-chat memory.
+- Calculator: a scientific calculator built in, and the TI-84 Plus CE emulator.
+- Settings: sign in with Grok, ChatGPT, Claude or Gemini, or use an API key (xAI, OpenAI, Anthropic, Gemini, OpenRouter, Groq, DeepSeek, local models). Test connection, faster grading model, school relay, sync, backups, prompts.
+
+### Not carried over from 1.x (yet)
+- Tool use inside chat (web tools and other MCP servers). Axiom's own MCP server for other assistants is still included.
+- Rotatable 3D scenes in lessons (2D plots with sliders, diagrams, photos and PhET simulations remain).
+- The separate floating calculator window and close-to-tray. The calculator is a panel in the window.
+- The confidence slider on answers.
+
+### Fixes
+- Text no longer gets cut off: everything wraps, and nothing sits under the window buttons.
+- PDFs are read on your computer, so attachments work offline and on school networks.
+- Model answers with LaTeX and code blocks inside JSON no longer break lessons.
+- Pressing Enter can't restart a lesson or skip past feedback.
+- Saving is atomic with a backup copy, and the app saves before it closes.
+- The local server rejects requests from other websites.
+- Startup no longer waits for a separate server process.
+
 ## 1.4.44
 
 - Model calls were already encrypted. A school filter blocks the host name it can still see. Grok uses api.x.ai and auth.x.ai. Other models use their own hosts.
