@@ -4,6 +4,10 @@ An adaptive learning partner for Windows. Tell it a goal, and it builds a path o
 
 **Download:** grab the latest `Axiom-Setup-*.exe` from [Releases](https://github.com/cocabibi/axiom-releases/releases). Installed copies update themselves.
 
+[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/6rgp7zz4wrc)
+
+Axiom is free. If it helps you learn, you can [buy me a coffee](https://buymeacoffee.com/6rgp7zz4wrc).
+
 ## 2.0 highlights
 
 - **Learn path:** units of lessons that wind down the page, a START marker on the next one, crowns on what you've mastered.
