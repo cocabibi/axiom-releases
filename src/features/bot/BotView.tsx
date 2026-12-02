@@ -1,8 +1,25 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Check, RotateCcw, Sparkles, Wand2, Square, Brain, X, Plus } from "lucide-react";
 import { forget, memories, remember } from "@/lib/memory";
-import type { Companion, CompanionTraits } from "@shared/types";
-import { COLORS, COMPANIONS, SHAPES, TONES, companionFromPreset, companionLine, toneById } from "@shared/companions";
+import type { Companion, CompanionLook, CompanionTraits } from "@shared/types";
+import {
+  COMPANIONS,
+  EXTRA_ITEMS,
+  FACE_ITEMS,
+  HEAD_ITEMS,
+  PART_COLORS,
+  SCALE_MAX,
+  SCALE_MIN,
+  SHAPES,
+  TONES,
+  accessoryColor,
+  companionFromPreset,
+  companionLine,
+  companionPreset,
+  presetLook,
+  toneById,
+  type Accessory,
+} from "@shared/companions";
 import { useStore } from "@/lib/store";
 import { ask, errorText, hasModel, learnerContext, prompt } from "@/lib/ai";
 import { Bot, SpeechBubble, type Mood } from "@/components/Bot";
@@ -73,9 +90,10 @@ export function BotView() {
         {/* Live preview */}
         <div className="lg:sticky lg:top-6 lg:self-start">
           <Card className="overflow-hidden">
-            <div className="relative flex flex-col items-center px-6 pb-6 pt-10" style={{ background: `radial-gradient(260px 200px at 50% 35%, ${companion.color}33, transparent 70%)` }}>
-              <Bot companion={companion} mood={preview?.busy ? "talk" : mood} size={150} />
-              <div className="mt-5 text-3xl font-extrabold tracking-tight">{companion.name}</div>
+            <div className="relative flex flex-col items-center px-6 pb-6 pt-10">
+              <Bot companion={companion} mood={preview?.busy ? "talk" : mood} size={150} interactive />
+              <div className="mt-2 text-xs text-mute">Drag to spin</div>
+              <div className="mt-3 text-3xl font-extrabold tracking-tight">{companion.name}</div>
               <div className="mt-1 text-sm text-dim">
                 {tone.label} vibe{preset ? ` · ${preset.tagline}` : ""}
               </div>
@@ -127,42 +145,7 @@ export function BotView() {
             </div>
           </section>
 
-          <section className="grid gap-5 sm:grid-cols-2">
-            <Field label="Name">
-              <input className={inputCls} value={companion.name} maxLength={24} onChange={(e) => update({ name: e.target.value || "Bot", persona: "custom" })} />
-            </Field>
-            <Field label="Catchphrase" hint="Optional. Used now and then.">
-              <input className={inputCls} value={companion.catchphrase} maxLength={80} placeholder="e.g. To the moon!" onChange={(e) => update({ catchphrase: e.target.value })} />
-            </Field>
-            <Field label="Color">
-              <div className="flex flex-wrap gap-1.5">
-                {COLORS.map((c) => (
-                  <button
-                    key={c}
-                    onClick={() => update({ color: c, persona: "custom" })}
-                    aria-label={`Color ${c}`}
-                    className={cx("h-8 w-8 rounded-full border-2 transition-transform hover:scale-110", companion.color === c ? "border-white" : "border-transparent")}
-                    style={{ background: c }}
-                  />
-                ))}
-              </div>
-            </Field>
-            <Field label="Shape">
-              <div className="flex flex-wrap gap-2">
-                {SHAPES.map((s) => (
-                  <button
-                    key={s.id}
-                    onClick={() => update({ shape: s.id, persona: "custom" })}
-                    className={cx("rounded-2xl border-2 p-1.5", companion.shape === s.id ? "border-accent bg-accent/10" : "border-line hover:bg-hover")}
-                    title={s.label}
-                    aria-label={s.label}
-                  >
-                    <Bot companion={{ color: companion.color, shape: s.id }} size={34} float={false} />
-                  </button>
-                ))}
-              </div>
-            </Field>
-          </section>
+          <Customizer companion={companion} update={update} />
 
           <section>
             <h2 className="mb-1 text-lg font-bold">Choose a vibe</h2>
@@ -234,6 +217,216 @@ export function BotView() {
           </section>
         </div>
       </div>
+    </div>
+  );
+}
+
+type Part = "body" | "trim" | "screen" | "eyes";
+const PARTS: { id: Part; label: string }[] = [
+  { id: "body", label: "Body" },
+  { id: "trim", label: "Trim" },
+  { id: "screen", label: "Screen" },
+  { id: "eyes", label: "Eyes" },
+];
+
+type Slot = "head" | "face" | "extra";
+const SLOTS: { id: Slot; label: string; items: Accessory[] }[] = [
+  { id: "head", label: "Head", items: HEAD_ITEMS },
+  { id: "face", label: "Face", items: FACE_ITEMS },
+  { id: "extra", label: "Chest", items: EXTRA_ITEMS },
+];
+
+const AXES: { key: "sx" | "sy" | "sz"; label: string }[] = [
+  { key: "sx", label: "Width (X)" },
+  { key: "sy", label: "Height (Y)" },
+  { key: "sz", label: "Depth (Z)" },
+];
+
+function Customizer({ companion, update }: { companion: Companion; update: (patch: Partial<Companion>) => void }) {
+  const [part, setPart] = useState<Part>("body");
+  const [slot, setSlot] = useState<Slot>("head");
+  const look = companion.look;
+  const setLook = (patch: Partial<CompanionLook>) => update({ look: { ...look, ...patch } });
+  const preset = companionPreset(companion.persona);
+
+  const partColor = part === "body" ? companion.color : look[part];
+  const setPartColor = (c: string) => (part === "body" ? update({ color: c }) : setLook({ [part]: c }));
+  const active = SLOTS.find((s) => s.id === slot)!;
+  const item = look[slot];
+  const itemColor = look[`${slot}Color` as const];
+
+  return (
+    <section>
+      <div className="mb-3 flex items-end justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-bold">Make it yours</h2>
+          <p className="text-sm text-dim">Start from a companion above, then change anything.</p>
+        </div>
+        {preset && (
+          <Button variant="ghost" size="sm" onClick={() => update({ color: preset.color, shape: preset.shape, look: presetLook(preset) })}>
+            <RotateCcw size={14} /> Reset look
+          </Button>
+        )}
+      </div>
+      <Card className="divide-y divide-line-soft">
+        <div className="grid gap-4 p-5 sm:grid-cols-2">
+          <Field label="Name">
+            <input className={inputCls} value={companion.name} maxLength={24} onChange={(e) => update({ name: e.target.value })} onBlur={() => !companion.name.trim() && update({ name: preset?.name ?? "Bot" })} />
+          </Field>
+          <Field label="Catchphrase" hint="Optional. Used now and then.">
+            <input className={inputCls} value={companion.catchphrase} maxLength={80} placeholder="e.g. To the moon!" onChange={(e) => update({ catchphrase: e.target.value })} />
+          </Field>
+        </div>
+
+        <div className="p-5">
+          <Label>Body</Label>
+          <div className="flex flex-wrap gap-2">
+            {SHAPES.map((s) => (
+              <button
+                key={s.id}
+                onClick={() => update({ shape: s.id })}
+                className={cx("flex flex-col items-center gap-1 rounded-2xl border-2 px-2.5 pb-1.5 pt-2.5", companion.shape === s.id ? "border-accent bg-accent/10" : "border-line hover:bg-hover")}
+                aria-pressed={companion.shape === s.id}
+              >
+                <Bot companion={{ color: companion.color, shape: s.id, look: { ...look, head: "none", face: "none", extra: "none" } }} size={36} float={false} />
+                <span className="text-xs font-semibold text-dim">{s.label}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="p-5">
+          <Label>Colors</Label>
+          <Chips value={part} options={PARTS} onChange={setPart} label="Part to color" />
+          <div className="mt-3">
+            <Swatches value={partColor} onChange={setPartColor} label={`${PARTS.find((p) => p.id === part)!.label} color`} auto={part === "trim" ? () => setLook({ trim: "" }) : undefined} />
+          </div>
+        </div>
+
+        <div className="p-5">
+          <div className="flex items-center justify-between">
+            <Label>Proportions</Label>
+            {(look.sx !== 1 || look.sy !== 1 || look.sz !== 1) && (
+              <button className="mb-2 text-xs font-semibold text-accent-2 hover:underline" onClick={() => setLook({ sx: 1, sy: 1, sz: 1 })}>
+                Reset
+              </button>
+            )}
+          </div>
+          <div className="space-y-4">
+            {AXES.map((a) => (
+              <div key={a.key}>
+                <div className="mb-1.5 flex items-center justify-between text-sm">
+                  <span className="font-semibold">{a.label}</span>
+                  <span className="tabular-nums text-mute">{Math.round(look[a.key] * 100)}%</span>
+                </div>
+                <input
+                  type="range"
+                  min={SCALE_MIN * 100}
+                  max={SCALE_MAX * 100}
+                  step={1}
+                  className="w-full"
+                  value={Math.round(look[a.key] * 100)}
+                  onChange={(e) => setLook({ [a.key]: Number(e.target.value) / 100 })}
+                  aria-label={a.label}
+                />
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="p-5">
+          <Label>Accessories</Label>
+          <Chips value={slot} options={SLOTS} onChange={setSlot} label="Accessory slot" />
+          <div className="mt-3 flex flex-wrap gap-2">
+            {active.items.map((a) => (
+              <button
+                key={a.id}
+                onClick={() => setLook({ [slot]: a.id, [`${slot}Color`]: contrastWith(accessoryColor(active.items, a.id), companion.color) })}
+                aria-pressed={item === a.id}
+                className={cx("rounded-2xl border-2 px-3 py-1.5 text-sm font-semibold transition-colors", item === a.id ? "border-accent bg-accent/10 text-ink" : "border-line text-dim hover:bg-hover")}
+              >
+                {a.label}
+              </button>
+            ))}
+          </div>
+          {item !== "none" && (
+            <div className="mt-3">
+              <Swatches value={itemColor} onChange={(c) => setLook({ [`${slot}Color`]: c })} label={`${active.items.find((a) => a.id === item)?.label ?? "Accessory"} color`} />
+            </div>
+          )}
+        </div>
+      </Card>
+    </section>
+  );
+}
+
+/**
+ * An accessory in the body's own color disappears into it. Fall back to a color
+ * that stands out from the body and from the dark page behind it.
+ */
+function contrastWith(color: string, body: string) {
+  if (color.toLowerCase() !== body.toLowerCase()) return color;
+  const n = parseInt(body.slice(1), 16);
+  const light = 0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) > 170;
+  return light ? "#7c5cff" : "#f5f5f5";
+}
+
+function Label({ children }: { children: ReactNode }) {
+  return <div className="mb-2 text-sm font-bold">{children}</div>;
+}
+
+function Chips<T extends string>({ value, options, onChange, label }: { value: T; options: { id: T; label: string }[]; onChange: (v: T) => void; label: string }) {
+  return (
+    <div className="inline-flex flex-wrap gap-1 rounded-2xl bg-card-2 p-1" role="tablist" aria-label={label}>
+      {options.map((o) => (
+        <button
+          key={o.id}
+          role="tab"
+          aria-selected={value === o.id}
+          onClick={() => onChange(o.id)}
+          className={cx("rounded-xl px-3 py-1.5 text-sm font-semibold transition-colors", value === o.id ? "bg-accent text-white" : "text-dim hover:text-ink")}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function Swatches({ value, onChange, label, auto }: { value: string; onChange: (c: string) => void; label: string; auto?: () => void }) {
+  const custom = !!value && !PART_COLORS.includes(value);
+  return (
+    <div className="flex flex-wrap items-center gap-1.5" role="radiogroup" aria-label={label}>
+      {auto && (
+        <button
+          role="radio"
+          aria-checked={!value}
+          onClick={auto}
+          className={cx("h-8 rounded-full border-2 px-2.5 text-xs font-bold", !value ? "border-white text-ink" : "border-line text-dim hover:bg-hover")}
+          title="A deeper shade of the body"
+        >
+          Auto
+        </button>
+      )}
+      {PART_COLORS.map((c) => (
+        <button
+          key={c}
+          role="radio"
+          aria-checked={value === c}
+          aria-label={c}
+          onClick={() => onChange(c)}
+          className={cx("h-8 w-8 rounded-full border-2 transition-transform hover:scale-110", value === c ? "border-white" : "border-transparent")}
+          style={{ background: c }}
+        />
+      ))}
+      <label
+        className={cx("relative grid h-8 w-8 cursor-pointer place-items-center rounded-full border-2", custom ? "border-white" : "border-dashed border-line text-mute hover:text-ink")}
+        style={custom ? { background: value } : undefined}
+        title="Any color"
+      >
+        {!custom && <Plus size={14} />}
+        <input type="color" value={value || "#ffffff"} onChange={(e) => onChange(e.target.value)} className="absolute inset-0 h-full w-full cursor-pointer opacity-0" aria-label={`${label}: pick any color`} />
+      </label>
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import type { Companion, CompanionTraits } from "./types";
+import type { Companion, CompanionLook, CompanionTraits } from "./types";
 
 // ---------------------------------------------------------------------------
 // Companions are who the bot is (name, look). Tones are how it talks.
@@ -11,6 +11,7 @@ export interface CompanionPreset {
   tagline: string;
   color: string;
   shape: CompanionShape;
+  look?: Partial<CompanionLook>;
   tone: string;
   traits: CompanionTraits;
 }
@@ -37,6 +38,97 @@ export const COLORS = [
   "#ff4b6e", // pink
 ];
 
+/** Every swatch offered for parts and accessories: the body colors plus a few darks. */
+export const PART_COLORS = [...COLORS, "#e23b3b", "#8b5a2b", "#5b6472", "#16181d"];
+
+export interface Accessory {
+  id: string;
+  label: string;
+  color: string; // default color
+}
+
+export const HEAD_ITEMS: Accessory[] = [
+  { id: "none", label: "None", color: "#f5f5f5" },
+  { id: "antenna", label: "Antenna", color: "#e9fdff" },
+  { id: "cap", label: "Cap", color: "#1d9bf0" },
+  { id: "tophat", label: "Top hat", color: "#5b6472" },
+  { id: "beanie", label: "Beanie", color: "#ff4b6e" },
+  { id: "crown", label: "Crown", color: "#ffc800" },
+  { id: "party", label: "Party hat", color: "#7c5cff" },
+  { id: "wizard", label: "Wizard hat", color: "#7c5cff" },
+  { id: "halo", label: "Halo", color: "#ffc800" },
+  { id: "headphones", label: "Headphones", color: "#f5f5f5" },
+  { id: "catears", label: "Cat ears", color: "#ff9600" },
+  { id: "horns", label: "Horns", color: "#e23b3b" },
+];
+
+export const FACE_ITEMS: Accessory[] = [
+  { id: "none", label: "None", color: "#f5f5f5" },
+  { id: "glasses", label: "Glasses", color: "#f5f5f5" },
+  { id: "shades", label: "Shades", color: "#ffc800" },
+  { id: "mustache", label: "Mustache", color: "#8b5a2b" },
+];
+
+export const EXTRA_ITEMS: Accessory[] = [
+  { id: "none", label: "None", color: "#ff4b6e" },
+  { id: "bowtie", label: "Bow tie", color: "#ff4b6e" },
+  { id: "necktie", label: "Necktie", color: "#e23b3b" },
+  { id: "badge", label: "Star badge", color: "#ffc800" },
+];
+
+export const accessoryColor = (items: Accessory[], id: string) => items.find((a) => a.id === id)?.color ?? "#f5f5f5";
+
+export const SCALE_MIN = 0.7;
+export const SCALE_MAX = 1.4;
+
+/** The look a bot of this shape has with nothing added. Orbs and cubes keep their classic antenna. */
+export function baseLook(shape: string): CompanionLook {
+  const head = shape === "orb" || shape === "cube" ? "antenna" : "none";
+  return {
+    sx: 1,
+    sy: 1,
+    sz: 1,
+    trim: "",
+    screen: "#0b0d12",
+    eyes: "#e9fdff",
+    head,
+    headColor: accessoryColor(HEAD_ITEMS, head),
+    face: "none",
+    faceColor: accessoryColor(FACE_ITEMS, "none"),
+    extra: "none",
+    extraColor: accessoryColor(EXTRA_ITEMS, "none"),
+  };
+}
+
+const HEX = /^#[0-9a-f]{6}$/i;
+
+/** Validates a stored look, filling anything missing or invalid from `fallback`. */
+export function normalizeLook(raw: unknown, fallback: CompanionLook): CompanionLook {
+  const r = (raw && typeof raw === "object" ? raw : {}) as Partial<Record<keyof CompanionLook, unknown>>;
+  const num = (v: unknown, d: number) => (typeof v === "number" && Number.isFinite(v) ? Math.max(SCALE_MIN, Math.min(SCALE_MAX, v)) : d);
+  const color = (v: unknown, d: string) => (typeof v === "string" && HEX.test(v) ? v.toLowerCase() : d);
+  const item = (list: Accessory[], v: unknown, d: string) => (typeof v === "string" && list.some((a) => a.id === v) ? v : d);
+  return {
+    sx: num(r.sx, fallback.sx),
+    sy: num(r.sy, fallback.sy),
+    sz: num(r.sz, fallback.sz),
+    trim: r.trim === "" ? "" : color(r.trim, fallback.trim),
+    screen: color(r.screen, fallback.screen),
+    eyes: color(r.eyes, fallback.eyes),
+    head: item(HEAD_ITEMS, r.head, fallback.head),
+    headColor: color(r.headColor, fallback.headColor),
+    face: item(FACE_ITEMS, r.face, fallback.face),
+    faceColor: color(r.faceColor, fallback.faceColor),
+    extra: item(EXTRA_ITEMS, r.extra, fallback.extra),
+    extraColor: color(r.extraColor, fallback.extraColor),
+  };
+}
+
+/** A preset's full look: the shape's base look plus the preset's signature items. */
+export function presetLook(p: Pick<CompanionPreset, "shape" | "look">): CompanionLook {
+  return normalizeLook(p.look, baseLook(p.shape));
+}
+
 const T = (humor: number, warmth: number, brevity: number, challenge: number, formality: number): CompanionTraits => ({
   humor,
   warmth,
@@ -48,10 +140,10 @@ const T = (humor: number, warmth: number, brevity: number, challenge: number, fo
 export const COMPANIONS: CompanionPreset[] = [
   { id: "nova", name: "Nova", tagline: "Sharp and quick", color: "#f5f5f5", shape: "orb", tone: "sharp", traits: T(55, 45, 70, 60, 30) },
   { id: "orin", name: "Orin", tagline: "Calm, asks good questions", color: "#1d9bf0", shape: "ring", tone: "socratic", traits: T(20, 75, 45, 45, 45) },
-  { id: "rook", name: "Rook", tagline: "Coach, straight to the point", color: "#ff9600", shape: "cube", tone: "coach", traits: T(30, 50, 80, 80, 35) },
-  { id: "pixel", name: "Pixel", tagline: "Funny, weird examples", color: "#ff4b6e", shape: "spark", tone: "playful", traits: T(90, 70, 55, 45, 10) },
-  { id: "vega", name: "Vega", tagline: "Precise, like a great professor", color: "#7c5cff", shape: "prism", tone: "professor", traits: T(15, 45, 40, 70, 85) },
-  { id: "bolt", name: "Bolt", tagline: "Maximum hype", color: "#ffc800", shape: "bolt", tone: "hype", traits: T(60, 90, 65, 55, 5) },
+  { id: "rook", name: "Rook", tagline: "Coach, straight to the point", color: "#ff9600", shape: "cube", look: { head: "cap", headColor: "#1d9bf0" }, tone: "coach", traits: T(30, 50, 80, 80, 35) },
+  { id: "pixel", name: "Pixel", tagline: "Funny, weird examples", color: "#ff4b6e", shape: "spark", look: { head: "party", headColor: "#ffc800" }, tone: "playful", traits: T(90, 70, 55, 45, 10) },
+  { id: "vega", name: "Vega", tagline: "Precise, like a great professor", color: "#7c5cff", shape: "prism", look: { face: "glasses", faceColor: "#f5f5f5" }, tone: "professor", traits: T(15, 45, 40, 70, 85) },
+  { id: "bolt", name: "Bolt", tagline: "Maximum hype", color: "#ffc800", shape: "bolt", look: { head: "headphones", headColor: "#f5f5f5" }, tone: "hype", traits: T(60, 90, 65, 55, 5) },
 ];
 
 export interface TonePreset {
@@ -208,6 +300,7 @@ export function defaultCompanion(): Companion {
     name: p.name,
     color: p.color,
     shape: p.shape,
+    look: presetLook(p),
     tone: p.tone,
     customTone: "",
     traits: { ...p.traits },
@@ -224,6 +317,7 @@ export function companionFromPreset(id: string, prev?: Companion): Companion {
     name: p.name,
     color: p.color,
     shape: p.shape,
+    look: presetLook(p),
     tone: p.tone,
     customTone: prev?.customTone ?? "",
     traits: { ...p.traits },
@@ -243,17 +337,25 @@ export function normalizeCompanion(raw: unknown): Companion {
     const v = Number(traits[k]);
     traits[k] = Number.isFinite(v) ? Math.max(0, Math.min(100, v)) : fromPreset.traits[k];
   }
+  const shape = typeof r.shape === "string" && SHAPES.some((s) => s.id === r.shape) ? r.shape : fromPreset.shape;
   return {
     persona: typeof r.persona === "string" ? r.persona : fromPreset.persona,
     name: typeof r.name === "string" && r.name.trim() ? r.name.trim().slice(0, 24) : fromPreset.name,
-    color: typeof r.color === "string" && /^#[0-9a-f]{6}$/i.test(r.color) ? r.color : fromPreset.color,
-    shape: typeof r.shape === "string" && SHAPES.some((s) => s.id === r.shape) ? r.shape : fromPreset.shape,
+    color: typeof r.color === "string" && HEX.test(r.color) ? r.color : fromPreset.color,
+    shape,
+    // Saves from before looks existed keep exactly the bot they had (no new accessories).
+    look: normalizeLook(r.look, r.look ? presetLookOrBase(r.persona, shape) : baseLook(shape)),
     tone: typeof r.tone === "string" && TONES.some((t) => t.id === r.tone) ? r.tone : fromPreset.tone,
     customTone: typeof r.customTone === "string" ? r.customTone.slice(0, 2000) : "",
     traits,
     emoji: !!r.emoji,
     catchphrase: typeof r.catchphrase === "string" ? r.catchphrase.slice(0, 80) : "",
   };
+}
+
+function presetLookOrBase(persona: unknown, shape: string): CompanionLook {
+  const p = typeof persona === "string" ? companionPreset(persona) : undefined;
+  return p && p.shape === shape ? presetLook(p) : baseLook(shape);
 }
 
 function level(v: number, low: string, mid: string, high: string) {

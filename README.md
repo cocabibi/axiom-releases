@@ -12,7 +12,7 @@ Axiom is free. If it helps you learn, you can [buy me a coffee](https://buymeaco
 
 ## Highlights
 
-- **3D companions** that float, blink, follow your cursor and react to every answer. Pick from six, recolor and reshape them, and choose how they talk: Socratic, coach, hype, unhinged, or your own custom tone.
+- **3D companions** that float, blink, follow your cursor and react to every answer. Pick from six, then make it yours: body shape, a color for every part, width, height and depth, and accessories like hats, glasses, headphones and bow ties. Choose how it talks too: Socratic, coach, hype, unhinged, or your own custom tone.
 - **A learning path for any goal**, with nothing locked. A 2-minute level check skips what you already know, and the coach tells you what to do next.
 - **Interactive lessons**: predict, teach, multiple choice, typed answers, put in order, explain in your own words. Instant checking, "explain differently", warm-ups on older ideas, missed questions come back.
 - **A tutor that remembers you**: your interests, your class, what trips you up. You can see and delete everything it remembers.
@@ -39,7 +39,8 @@ npm run icons     # redraw the app icon from scripts/make-icons.mjs
 | --- | --- |
 | `src/features/learn` | The path, goal switcher, new goal |
 | `src/features/lesson` | The lesson player: cards, grading, feedback, retries, completion |
-| `src/features/bot` | My bot: companions, vibes, traits, custom tone, live preview |
+| `src/features/bot` | My bot: companions, the customizer, vibes, traits, live preview |
+| `src/components/bot3d` | The 3D companion renderer: bodies, accessories, animation |
 | `src/features/chat`, `review`, `knowledge`, `progress`, `settings` | The other screens |
 | `src/lib/learning.ts` | Mastery, FSRS scheduling, explanation-style bandit, XP, streaks |
 | `src/lib/lesson.ts` | Lesson generation (streamed), card checks, grading |

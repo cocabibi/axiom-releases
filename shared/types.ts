@@ -183,12 +183,32 @@ export interface CompanionTraits {
   formality: number;
 }
 
+/** How the 3D companion looks beyond its body color and shape. */
+export interface CompanionLook {
+  /** Proportions along each axis (width, height, depth), 0.7 to 1.4. */
+  sx: number;
+  sy: number;
+  sz: number;
+  /** Ring and antenna color. Empty means a deeper shade of the body. */
+  trim: string;
+  screen: string;
+  eyes: string;
+  /** Accessory ids ("none" for nothing), one per slot, each with its own color. */
+  head: string;
+  headColor: string;
+  face: string;
+  faceColor: string;
+  extra: string;
+  extraColor: string;
+}
+
 export interface Companion {
   /** preset companion id or "custom" */
   persona: string;
   name: string;
   color: string;
   shape: string;
+  look: CompanionLook;
   tone: string;
   customTone: string;
   traits: CompanionTraits;

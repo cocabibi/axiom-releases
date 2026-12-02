@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import type { Companion } from "@shared/types";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import type { Companion, CompanionLook } from "@shared/types";
+import { baseLook, normalizeLook } from "@shared/companions";
 import { cx } from "@/lib/util";
 
 export type Mood = "idle" | "happy" | "sad" | "think" | "wow" | "talk";
@@ -143,11 +144,13 @@ function loadEngine() {
 }
 
 interface BotProps {
-  companion: Pick<Companion, "color" | "shape">;
+  companion: Pick<Companion, "color" | "shape"> & { look?: Partial<CompanionLook> };
   mood?: Mood;
   size?: number;
   /** Animate (float, blink, follow the pointer). Small bots are drawn once. */
   float?: boolean;
+  /** Let the learner spin it: drag, or arrow keys when focused. */
+  interactive?: boolean;
   className?: string;
 }
 
@@ -156,12 +159,19 @@ interface BotProps {
  * shows first and is swapped out as soon as the 3D engine has loaded.
  */
 export function Bot(props: BotProps) {
-  const { companion, mood = "idle", size = 64, float = true, className } = props;
+  const { companion, mood = "idle", size = 64, float = true, interactive = false, className } = props;
   const [ready, setReady] = useState(() => !!engine);
   const [failed, setFailed] = useState(engineFailed);
   const canvas = useRef<HTMLCanvasElement>(null);
   const handle = useRef<ReturnType<Engine["attach"]>>(null);
+  const drag = useRef<{ x: number; y: number } | null>(null);
   const animate = float && size >= 40;
+  const lookKey = JSON.stringify(companion.look ?? null);
+  const look = useMemo(
+    () => ({ color: companion.color, shape: companion.shape, look: normalizeLook(companion.look, baseLook(companion.shape)) }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [companion.color, companion.shape, lookKey],
+  );
 
   useEffect(() => {
     if (engine || engineFailed) return;
@@ -181,7 +191,7 @@ export function Bot(props: BotProps) {
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     canvas.current.width = Math.round(size * 1.5 * dpr);
     canvas.current.height = Math.round(size * 1.5 * dpr);
-    handle.current = engine.attach(canvas.current, { color: companion.color, shape: companion.shape }, mood, animate, () => setFailed(true));
+    handle.current = engine.attach(canvas.current, look, mood, animate, () => setFailed(true));
     if (!handle.current) setFailed(true);
     return () => {
       handle.current?.destroy();
@@ -191,16 +201,51 @@ export function Bot(props: BotProps) {
   }, [ready, size, animate]);
 
   useEffect(() => {
-    handle.current?.setLook({ color: companion.color, shape: companion.shape });
-  }, [companion.color, companion.shape]);
+    handle.current?.setLook(look);
+  }, [look]);
   useEffect(() => {
     handle.current?.setMood(mood);
   }, [mood]);
 
   if (failed || !ready) return <BotSvg {...props} float={float && !ready ? float : false} />;
-  // The canvas is 1.5x the box so the glow and jumps aren't clipped.
+  const spin = interactive && animate;
+  // The canvas is 1.5x the box so jumps and spins aren't clipped.
   return (
-    <div className={cx("relative inline-block shrink-0", className)} style={{ width: size, height: size }} aria-hidden>
+    <div
+      className={cx("relative inline-block shrink-0", spin && "cursor-grab touch-none rounded-3xl active:cursor-grabbing", className)}
+      style={{ width: size, height: size }}
+      {...(spin
+        ? {
+            role: "img",
+            tabIndex: 0,
+            "aria-label": "Your companion. Drag or use the arrow keys to turn it around.",
+            onPointerDown: (e: ReactPointerEvent) => {
+              e.currentTarget.setPointerCapture(e.pointerId);
+              drag.current = { x: e.clientX, y: e.clientY };
+            },
+            onPointerMove: (e: ReactPointerEvent) => {
+              if (!drag.current) return;
+              handle.current?.drag(e.clientX - drag.current.x, e.clientY - drag.current.y);
+              drag.current = { x: e.clientX, y: e.clientY };
+            },
+            onPointerUp: () => {
+              drag.current = null;
+              handle.current?.release();
+            },
+            onPointerCancel: () => {
+              drag.current = null;
+              handle.current?.release();
+            },
+            onKeyDown: (e: ReactKeyboardEvent) => {
+              const d = { ArrowLeft: [-24, 0], ArrowRight: [24, 0], ArrowUp: [0, -18], ArrowDown: [0, 18] }[e.key];
+              if (!d) return;
+              e.preventDefault();
+              handle.current?.drag(d[0], d[1]);
+              handle.current?.release();
+            },
+          }
+        : { "aria-hidden": true })}
+    >
       <canvas ref={canvas} className="pointer-events-none absolute" style={{ width: size * 1.5, height: size * 1.5, left: -size * 0.25, top: -size * 0.25 }} />
     </div>
   );
@@ -213,18 +258,8 @@ export function BotSvg({ companion, mood = "idle", size = 64, float = true, clas
   const eyeY = companion.shape === "prism" ? 60 : 48;
   return (
     <div className={cx("relative inline-block shrink-0", float && "animate-float", mood === "happy" && "animate-pop", mood === "sad" && "animate-shake", className)} style={{ width: size, height: size }}>
-      <div className="absolute inset-[12%] rounded-full opacity-50 blur-xl" style={{ background: fill }} />
       <svg viewBox="0 0 100 100" width={size} height={size} className="relative">
-        <defs>
-          <radialGradient id={`bot-shine-${fill.slice(1)}`} cx="35%" cy="28%" r="70%">
-            <stop offset="0" stopColor="#ffffff" stopOpacity="0.45" />
-            <stop offset="0.5" stopColor="#ffffff" stopOpacity="0" />
-          </radialGradient>
-        </defs>
         <Body shape={companion.shape} fill={fill} dark={dark} />
-        <g style={{ pointerEvents: "none" }}>
-          <Body shape={companion.shape} fill={`url(#bot-shine-${fill.slice(1)})`} dark="transparent" />
-        </g>
         <Face mood={mood} ink={ink} eyeY={eyeY} />
       </svg>
     </div>

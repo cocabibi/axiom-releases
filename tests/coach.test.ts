@@ -4,6 +4,7 @@ import { emptyModel } from "../shared/defaults";
 import { coachAdvice, goalsOverview } from "../src/lib/coach";
 import { markKnown, statusFor, nodeState } from "../src/lib/learning";
 import { cleanMessage, plainText } from "../src/lib/util";
+import { companionFromPreset, normalizeCompanion } from "../shared/companions";
 
 const concept = (id: string, extra: Partial<Concept> = {}): Concept => ({
   id,
@@ -61,6 +62,26 @@ describe("open path", () => {
     markKnown(c, "placement");
     expect(c.status).toBe("mastered");
     expect(statusFor(c)).toBe("mastered");
+  });
+});
+
+describe("companion looks", () => {
+  it("keeps an older save looking exactly as it did", () => {
+    const c = normalizeCompanion({ persona: "rook", name: "Rook", color: "#ff9600", shape: "cube" });
+    expect(c.look).toMatchObject({ head: "antenna", face: "none", extra: "none", sx: 1, sy: 1, sz: 1 });
+  });
+  it("gives presets their signature accessories", () => {
+    expect(companionFromPreset("vega").look.face).toBe("glasses");
+    expect(companionFromPreset("rook").look.head).toBe("cap");
+  });
+  it("rejects bad values from a hand-edited file", () => {
+    const c = normalizeCompanion({ persona: "rook", shape: "cube", look: { sx: 9, sy: -2, head: "jetpack", eyes: "red", screen: "#ABCDEF", trim: "" } });
+    expect(c.look.sx).toBe(1.4);
+    expect(c.look.sy).toBe(0.7);
+    expect(c.look.head).toBe("cap");
+    expect(c.look.eyes).toBe("#e9fdff");
+    expect(c.look.screen).toBe("#abcdef");
+    expect(c.look.trim).toBe("");
   });
 });
 

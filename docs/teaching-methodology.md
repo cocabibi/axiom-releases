@@ -1,27 +1,27 @@
-# Axiom teaching methodology (from LearnHarness)
+# How Axiom teaches
 
-Canonical theory Axiom now forces by default. System prompts compress this.
+Axiom's lessons and chat follow one method, called LearnHarness. The prompts in `shared/prompts.ts` are a compressed version of this page.
 
-## Arc
+## The arc
 
-1. **Measure** — probe where understanding ends on each dependency.
-2. **Plan** — minimal dependency tree from what they hold to the goal.
-3. **Teach** — one reasoning step at a time: predict → explain → check → repair-or-continue.
-4. **Practice** — separate sessions make recall usable under varied cues.
+1. **Measure.** Find where the learner's understanding stops, idea by idea. "Find my level" does this for a whole path in two minutes.
+2. **Plan.** Build the smallest set of ideas that connects what they already know to the goal.
+3. **Teach.** One reasoning step at a time: predict, explain, check, then repair or move on.
+4. **Practice.** Spaced reviews bring each idea back right before it would be forgotten, in a new form each time.
 
-## Two principles
+## Two rules
 
-- **i. Unconditional truths first** — caveat-free foundations before anything built on them.
-- **ii. Motivated discovery** — every step answers a felt need; nothing arrives by decree.
+- **Foundations without caveats first.** Teach "every X is Y" before the exceptions, and never build on an idea the learner hasn't got yet.
+- **Every step should feel needed.** Each new move answers a question the learner already has, so it feels discovered rather than handed over.
 
-## Terminal condition
+## When it's done
 
-The goal feels **obviously true**, nested in a generative structure — not recited.
+The goal feels obviously true and connects to everything under it. The learner can use it on a problem they haven't seen, not just repeat it.
 
 ## Files
 
-Learners attach PDFs, images, or notes. The agent reads them; the learner never pastes contents.
+Learners can attach PDFs, images or notes. The tutor reads them directly; nobody has to paste anything in.
 
-## Onboarding
+## Style
 
-Axiom no longer asks “how do you think you learn best?” at startup. LearnHarness teaching is the default. The learner can still request a different style mid-session; the tutor may adjust without abandoning one-step-at-a-time, predict→teach→check, or foundations-first.
+There's no "how do you learn best?" quiz at the start. Axiom measures what works for each learner (pictures, worked examples, short or long explanations) and leans toward it over time. A learner can also just ask for a different style.

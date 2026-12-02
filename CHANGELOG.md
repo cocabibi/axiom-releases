@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.1.1
+
+### Build your own bot
+- Every companion is now fully customizable. Start from a preset, then pick the body shape, a color for each part (body, trim, screen, eyes), and stretch it on any axis: width, height and depth.
+- Accessories: a cap, top hat, beanie, crown, party hat, wizard hat, halo, headphones, cat ears, horns, glasses, shades, a mustache, a bow tie, a necktie or a star badge, each in any color. They fit every body shape.
+- Drag the preview (or use the arrow keys) to spin your bot and see it from every side.
+- The presets got signature looks: Rook wears a cap, Pixel a party hat, Vega glasses and Bolt headphones. Your current bot keeps exactly the look it had.
+
+### A cleaner look
+- Companions are drawn flat: one solid color per part, no shine, glare or glow.
+
+### Fixes
+- Recoloring a bot now recolors its ring and antenna too.
+- A tall hat no longer gets cut off at the top of the frame.
+
 ## 2.1.0
 
 ### 3D companions
