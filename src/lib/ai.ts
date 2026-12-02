@@ -5,6 +5,7 @@ import { parseJsonLoose } from "@shared/json";
 import { streamChat, ApiError } from "./api";
 import { useStore } from "./store";
 import { ARM_GROUPS, insights } from "./learning";
+import { memoryPrompt } from "./memory";
 
 export function prompt(key: PromptKey): string {
   const custom = useStore.getState().data.settings.settings.prompts?.[key];
@@ -23,7 +24,7 @@ export function hasModel(): boolean {
 }
 
 /** Persona + what Axiom has measured about how this learner learns. */
-export function learnerContext(): string {
+export function learnerContext(opts: { remember?: boolean } = {}): string {
   const { data } = useStore.getState();
   const s = data.settings.settings;
   const parts = [personaPrompt(s.companion)];
@@ -34,6 +35,8 @@ export function learnerContext(): string {
     const lines = top.map((i) => `${i.label} works for them (${Math.round(i.rate * 100)}% success over ${Math.round(i.n)} lessons).`);
     parts.push(`MEASURED: ${lines.join(" ")}`);
   }
+  const mem = memoryPrompt(data.model.learner, !!opts.remember);
+  if (mem) parts.push(mem);
   return parts.join("\n\n");
 }
 

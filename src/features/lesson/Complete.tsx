@@ -77,7 +77,8 @@ export function LessonComplete({ run, summary, onClose }: { run: LessonRun; summ
   const next = goal ? nextConcept(goal, model) : null;
   const mins = Math.floor(summary.seconds / 60);
   const secs = summary.seconds % 60;
-  const title = run.kind === "review" ? "Review complete!" : summary.perfect ? "Perfect lesson!" : "Lesson complete!";
+  const title = run.kind === "placement" ? "Level check done!" : run.kind === "review" ? "Review complete!" : summary.perfect ? "Perfect lesson!" : "Lesson complete!";
+  const skipped = run.kind === "placement" && goal ? goal.conceptIds.filter((id) => model.concepts[id]?.evidence.some((e) => e.type === "placement" || e.type === "inferred")).length : 0;
 
   return (
     <div className="fixed inset-0 z-40 flex flex-col overflow-y-auto bg-black animate-fade">
@@ -101,6 +102,9 @@ export function LessonComplete({ run, summary, onClose }: { run: LessonRun; summ
             <SpeechBubble side="bottom" className="mt-4">
               {line}
             </SpeechBubble>
+            {run.kind === "placement" && (
+              <div className="mt-4 text-dim">{skipped ? `You already know ${skipped} concept${skipped === 1 ? "" : "s"} on this path. They're marked done.` : "Starting from the beginning is the right call."}{next ? ` Start with ${next.name}.` : ""}</div>
+            )}
             {goalJustMet && (
               <div className="mt-4 inline-flex items-center gap-2 rounded-full border border-gold/40 bg-gold/10 px-4 py-1.5 text-sm font-bold text-gold animate-pop">
                 <Zap size={15} fill="currentColor" /> Daily goal complete!
@@ -127,9 +131,9 @@ export function LessonComplete({ run, summary, onClose }: { run: LessonRun; summ
               </div>
             )}
             <div className="mt-8 flex w-full flex-col gap-3 sm:flex-row">
-              {next && run.kind !== "review" && (
+              {next && run.kind !== "review" && goal && (
                 <Button size="xl" variant="soft" className="flex-1" onClick={() => startLesson(next.id, goal!.id)}>
-                  {next.id === run.conceptIds[0] ? "Keep practicing" : "Next lesson"}
+                  {run.kind === "placement" ? "Start there" : next.id === run.conceptIds[0] ? "Keep practicing" : "Next lesson"}
                 </Button>
               )}
               <Button size="xl" variant="good" className="flex-1" onClick={advance} data-autofocus>

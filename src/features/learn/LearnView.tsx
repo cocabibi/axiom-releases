@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ChevronDown, Lock, Plus, Star, Check, Crown, Sparkles, Trash2, MessageSquare, Loader2, Target, Zap, RotateCcw, Flame } from "lucide-react";
+import { ChevronDown, Plus, Star, Check, Crown, Sparkles, Trash2, MessageSquare, Loader2, Target, Zap, RotateCcw, Flame } from "lucide-react";
 import type { Concept, Goal } from "@shared/types";
 import { useStore } from "@/lib/store";
 import { dueConcepts, goalProgress, liveStreak, nextConcept, nodeState, todayXp, unitsFor, type NodeState, type PathUnit } from "@/lib/learning";
 import { continueMapping, deleteGoal, isMapping, stopMapping } from "@/lib/goals";
-import { newSession } from "@/lib/chat";
+import { newSession, send as sendChat } from "@/lib/chat";
+import { coachAdvice } from "@/lib/coach";
 import { useLesson } from "@/features/lesson/state";
 import { Bot, SpeechBubble } from "@/components/Bot";
 import { Button, Card, Empty, Modal, ProgressBar, Ring, Pill } from "@/components/ui";
@@ -159,6 +160,15 @@ function GoalHeader({ goal, list, onNew }: { goal: Goal; list: Goal[]; onNew: ()
               <Button
                 size="sm"
                 onClick={() => {
+                  setOpen(false);
+                  useLesson.getState().startPlacement(goal.id);
+                }}
+              >
+                <Target size={15} /> Find my level
+              </Button>
+              <Button
+                size="sm"
+                onClick={() => {
                   const id = newSession({ goalId: goal.id, title: goal.title });
                   set({ chatId: id });
                   setView("chat");
@@ -228,7 +238,6 @@ function Path({ goal }: { goal: Goal }) {
   const currentUnit = units.findIndex((u) => current && u.conceptIds.includes(current.id));
   const [expanded, setExpanded] = useState<Set<number>>(() => new Set([Math.max(0, currentUnit)]));
   const [selected, setSelected] = useState<string | null>(null);
-  const [unlocked] = useState(() => new Set<string>());
 
   useEffect(() => {
     if (currentUnit >= 0) setExpanded((e) => new Set(e).add(currentUnit));
@@ -255,7 +264,7 @@ function Path({ goal }: { goal: Goal }) {
     );
 
   return (
-    <div className="flex flex-col gap-10">
+    <div className="flex flex-col gap-7">
       {units.map((u) => {
         const color = UNIT_COLORS[u.index % UNIT_COLORS.length];
         const open = expanded.has(u.index) || units.length <= 3;
@@ -277,10 +286,10 @@ function Path({ goal }: { goal: Goal }) {
               }
             />
             {open && (
-              <div className="relative mt-8 flex flex-col items-center gap-5">
+              <div className="relative mt-7 flex flex-col items-center gap-4">
                 {u.conceptIds.map((id, i) => {
                   const c = model.concepts[id];
-                  const state = nodeState(c, current, unlocked);
+                  const state = nodeState(c, current);
                   const offset = OFFSETS[(i + u.index * 3) % OFFSETS.length];
                   return (
                     <div key={id} className="relative" style={{ transform: `translateX(${offset}px)`, zIndex: selected === id ? 20 : undefined }}>
@@ -334,8 +343,9 @@ function UnitBanner({ unit, color, open, done, onToggle }: { unit: PathUnit; col
 function PathNode({ concept, state, color, selected, onClick }: { concept: Concept; state: NodeState; color: string; selected: boolean; onClick: () => void }) {
   const companion = useStore((s) => s.data.settings.settings.companion);
   const size = state === "current" ? 84 : 72;
-  const bg = state === "mastered" ? "#ffc800" : state === "locked" ? "#1f1f23" : color;
-  const lip = state === "mastered" ? "#c99700" : state === "locked" ? "#141417" : "rgba(0,0,0,0.35)";
+  const upcoming = state === "upcoming";
+  const bg = state === "mastered" ? "#ffc800" : upcoming ? "#17171a" : color;
+  const lip = state === "mastered" ? "#c99700" : upcoming ? "#0c0c0e" : "rgba(0,0,0,0.35)";
   const shaky = concept.status === "shaky";
   return (
     <div className="relative flex flex-col items-center" id={state === "current" ? "path-current" : undefined}>
@@ -352,23 +362,23 @@ function PathNode({ concept, state, color, selected, onClick }: { concept: Conce
       )}
       <button
         onClick={onClick}
-        aria-label={`${concept.name}${state === "mastered" ? ", mastered" : state === "locked" ? ", locked" : ""}`}
+        aria-label={`${concept.name}${state === "mastered" ? ", mastered" : upcoming ? ", not started" : ""}`}
         className={cx("relative rounded-full transition-transform active:translate-y-[3px]", state === "current" && "animate-pulse-ring", selected && "scale-105")}
         style={{ width: size, height: size }}
       >
-        {state !== "locked" && state !== "mastered" && concept.mastery > 0 && (
+        {!upcoming && state !== "mastered" && concept.mastery > 0 && (
           <span className="absolute -inset-[7px]">
             <Ring value={concept.mastery} size={size + 14} stroke={5} color={shaky ? "#ff9600" : color} track="#18181b" />
           </span>
         )}
         <span
           className="absolute inset-0 flex items-center justify-center rounded-full"
-          style={{ background: bg, boxShadow: `0 7px 0 ${lip}`, border: state === "locked" ? "2px solid #2a2a2f" : undefined }}
+          style={{ background: bg, boxShadow: `0 7px 0 ${lip}`, border: upcoming ? `2px solid ${color}55` : undefined }}
         >
           {state === "mastered" ? (
             <Crown size={30} className="text-black" fill="currentColor" />
-          ) : state === "locked" ? (
-            <Lock size={26} className="text-mute" />
+          ) : upcoming ? (
+            <Star size={28} style={{ color }} />
           ) : shaky ? (
             <RotateCcw size={28} className="text-black" strokeWidth={3} />
           ) : (
@@ -376,7 +386,7 @@ function PathNode({ concept, state, color, selected, onClick }: { concept: Conce
           )}
         </span>
       </button>
-      <div className={cx("mt-4 max-w-[180px] text-center text-[13px] font-semibold leading-tight break-words", state === "locked" ? "text-mute" : "text-dim")}>{concept.name}</div>
+      <div className={cx("mt-4 max-w-[180px] text-center text-[13px] font-semibold leading-tight break-words", upcoming ? "text-mute" : "text-dim")}>{concept.name}</div>
     </div>
   );
 }
@@ -403,12 +413,12 @@ function NodePopover({ concept, goal, state, color, onClose }: { concept: Concep
   const pct = Math.round(concept.mastery * 100);
   return (
     <div ref={ref} className="absolute left-1/2 top-full z-30 mt-3 w-[min(340px,86vw)] -translate-x-1/2 animate-pop">
-      <div className="relative rounded-3xl border-2 p-5 shadow-2xl" style={{ background: state === "locked" ? "#161618" : color, borderColor: state === "locked" ? "#2a2a2f" : "rgba(0,0,0,0.25)" }}>
-        <span className="absolute -top-[9px] left-1/2 h-4 w-4 -translate-x-1/2 rotate-45" style={{ background: state === "locked" ? "#161618" : color }} />
-        <div className={cx("relative", state === "locked" ? "text-ink" : "text-black")}>
+      <div className="relative rounded-3xl border-2 p-5 shadow-2xl" style={{ background: color, borderColor: "rgba(0,0,0,0.25)" }}>
+        <span className="absolute -top-[9px] left-1/2 h-4 w-4 -translate-x-1/2 rotate-45" style={{ background: color }} />
+        <div className="relative text-black">
           <div className="text-lg font-extrabold leading-snug break-words">{concept.name}</div>
-          {concept.summary && <MathText text={concept.summary} className={cx("mt-1 block text-[14px] leading-snug", state === "locked" ? "text-dim" : "text-black/75")} />}
-          <div className={cx("mt-3 flex flex-wrap items-center gap-2 text-xs font-bold", state === "locked" ? "text-mute" : "text-black/70")}>
+          {concept.summary && <MathText text={concept.summary} className="mt-1 block text-[14px] leading-snug text-black/75" />}
+          <div className="mt-3 flex flex-wrap items-center gap-2 text-xs font-bold text-black/70">
             <span>Mastery {pct}%</span>
             <span>·</span>
             <span>Level {"I II III IV V".split(" ")[concept.difficulty - 1] ?? concept.difficulty}</span>
@@ -419,24 +429,24 @@ function NodePopover({ concept, goal, state, color, onClose }: { concept: Concep
               </>
             )}
           </div>
-          {state === "locked" && weak.length > 0 && (
-            <div className="mt-3 text-[13px] leading-snug text-dim">
+          {state === "upcoming" && weak.length > 0 && (
+            <div className="mt-3 text-[13px] leading-snug text-black/70">
               Builds on {weak.slice(0, 3).map((p) => p.name).join(", ")}
-              {weak.length > 3 ? ` and ${weak.length - 3} more` : ""}. You can jump ahead anyway.
+              {weak.length > 3 ? ` and ${weak.length - 3} more` : ""}. The lesson will fill in what you need.
             </div>
           )}
           <Button
             block
             size="lg"
             className="mt-4"
-            variant={state === "locked" ? "accent" : "primary"}
-            style={state === "locked" ? undefined : { background: "#fff", color: "#000", borderColor: "rgba(0,0,0,0.3)" }}
+            variant="primary"
+            style={{ background: "#fff", color: "#000", borderColor: "rgba(0,0,0,0.3)" }}
             onClick={() => {
               onClose();
               start(concept.id, goal.id, state === "mastered" ? "practice" : "lesson");
             }}
           >
-            {state === "mastered" ? "Practice +XP" : state === "locked" ? "Jump ahead" : concept.evidence.length ? "Continue" : "Start lesson"}
+            {state === "mastered" ? "Practice +XP" : concept.evidence.length ? "Continue" : "Start lesson"}
           </Button>
         </div>
       </div>
@@ -484,7 +494,27 @@ function SidePanel({ goal }: { goal: Goal }) {
   const streak = liveStreak(data.settings);
   const due = dueConcepts(data.model);
   const next = nextConcept(goal, data.model);
-  const greeting = xp >= goalXp ? `Daily goal done. ${streak > 1 ? `${streak} days strong.` : "Nice."}` : next ? `Next up: ${next.name}.` : "You've mastered this whole goal!";
+  const startPlacement = useLesson((s) => s.startPlacement);
+  const setStore = useStore((s) => s.set);
+  const advice = coachAdvice(data.model, goal);
+  const greeting = xp >= goalXp && advice.action === "lesson" ? `Daily goal done${streak > 1 ? `, ${streak} days strong` : ""}. ${advice.text}` : advice.text;
+  const act = () => {
+    if (advice.action === "review") startReview(due);
+    else if (advice.action === "placement") startPlacement(goal.id);
+    else if (advice.action === "switch" && advice.goalId) {
+      setStore({ goalId: advice.goalId });
+      const other = data.model.goals[advice.goalId];
+      const n = other && nextConcept(other, data.model);
+      if (n) startLesson(n.id, advice.goalId);
+    } else if (advice.conceptId) startLesson(advice.conceptId, goal.id, advice.action === "fix" ? "practice" : "lesson");
+  };
+  const actLabel = { review: "Review now", placement: "Find my level", switch: "Switch topic", fix: "Refresh it", lesson: "Continue" }[advice.action ?? "lesson"];
+  const askWhere = () => {
+    const id = newSession({ title: "Where to start" });
+    setStore({ chatId: id });
+    setView("chat");
+    void sendChat(id, "Where should I start today, and should I switch topics? Look at all my goals and what I've learned.");
+  };
 
   return (
     <aside className="hidden w-[340px] shrink-0 flex-col gap-4 overflow-y-auto border-l border-line-soft px-5 py-6 xl:flex">
@@ -494,11 +524,14 @@ function SidePanel({ goal }: { goal: Goal }) {
           <span className="font-semibold">{companion.name}:</span> {greeting}
         </SpeechBubble>
       </div>
-      {next && (
-        <Button variant="good" size="xl" block onClick={() => startLesson(next.id, goal.id)}>
-          Continue
+      {advice.action && (
+        <Button variant="good" size="xl" block onClick={act}>
+          {actLabel}
         </Button>
       )}
+      <button onClick={askWhere} className="-mt-1 inline-flex items-center justify-center gap-1.5 text-sm font-semibold text-dim hover:text-ink">
+        <MessageSquare size={14} /> Ask {companion.name} where to start
+      </button>
       <Card className="p-5">
         <div className="mb-3 flex items-center justify-between">
           <div className="font-bold">Daily goal</div>

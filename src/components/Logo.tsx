@@ -14,16 +14,11 @@ export function Logo({ size = 28, className }: { size?: number; className?: stri
     build(x + half, y + h, half, depth - 1);
   };
   build(4, 8, 92, 2);
+  // A hair of space between triangles so the fractal reads at small sizes.
   return (
     <svg viewBox="0 0 100 100" width={size} height={size} className={className} aria-hidden>
-      <defs>
-        <linearGradient id="ax-logo" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#ffffff" />
-          <stop offset="1" stopColor="#a9a9b3" />
-        </linearGradient>
-      </defs>
       {tris.map((d, i) => (
-        <path key={i} d={d} fill="url(#ax-logo)" stroke="#000" strokeWidth="1.2" strokeLinejoin="round" />
+        <path key={i} d={d} fill="#ffffff" stroke="#000" strokeWidth="2.4" strokeLinejoin="round" />
       ))}
     </svg>
   );

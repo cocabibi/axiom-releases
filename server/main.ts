@@ -5,7 +5,8 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { createRequire } from "node:module";
 import type { ChatRequest, StreamEvent } from "../shared/types";
-import { dataDir, ensureDir, readJson, readState, STATE_FILES, writeJson } from "./store";
+import { dataDir, ensureDir, readJson, readState, sealSettings, STATE_FILES, writeJson } from "./store";
+export { setSecretCodec } from "./store";
 import { resourcesDir, staticDir } from "./paths";
 import { runChat, listModels } from "./llm";
 import { bridge } from "./bridge";
@@ -96,18 +97,18 @@ async function readJsonBody<T>(req: http.IncomingMessage): Promise<T> {
 
 const LOCAL_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]"]);
 
-/** Block other websites (DNS rebinding, cross-site POSTs) from calling the local API. */
+/**
+ * Only Axiom's own pages may call the API: not other websites (DNS rebinding,
+ * cross-site requests) and not other apps' pages on other localhost ports.
+ */
 function allowed(req: http.IncomingMessage): boolean {
-  const host = (req.headers.host || "").replace(/:\d+$/, "");
+  const hostHeader = req.headers.host || "";
+  const host = hostHeader.replace(/:\d+$/, "");
   if (!LOCAL_HOSTS.has(host)) return false;
+  const site = req.headers["sec-fetch-site"];
+  if (site === "cross-site" || site === "same-site") return false;
   const origin = req.headers.origin;
-  if (origin && origin !== "null") {
-    try {
-      if (!LOCAL_HOSTS.has(new URL(origin).hostname)) return false;
-    } catch {
-      return false;
-    }
-  }
+  if (origin && origin !== `http://${hostHeader}`) return false;
   return true;
 }
 
@@ -180,6 +181,34 @@ async function searchPhoto(q: string) {
   return out;
 }
 
+// ---------- local models (Ollama, LM Studio, llama.cpp, ...) ----------
+
+const LOCAL_SERVERS = [
+  { id: "ollama", label: "Ollama", base: "http://127.0.0.1:11434" },
+  { id: "lmstudio", label: "LM Studio", base: "http://127.0.0.1:1234" },
+  { id: "llamacpp", label: "llama.cpp / LocalAI", base: "http://127.0.0.1:8080" },
+  { id: "jan", label: "Jan", base: "http://127.0.0.1:1337" },
+  { id: "vllm", label: "vLLM", base: "http://127.0.0.1:8000" },
+  { id: "kobold", label: "KoboldCpp", base: "http://127.0.0.1:5001" },
+];
+
+async function detectLocalModels() {
+  const probe = async (s: (typeof LOCAL_SERVERS)[number]) => {
+    try {
+      const res = await fetch(`${s.base}/v1/models`, { signal: AbortSignal.timeout(900) });
+      if (!res.ok) return null;
+      const j: any = await res.json();
+      const models: string[] = (Array.isArray(j.data) ? j.data : Array.isArray(j.models) ? j.models : []).map((m: any) => String(m.id ?? m.name ?? "")).filter(Boolean);
+      // Skip embedding-only models; they can't chat.
+      const chat = models.filter((m) => !/embed|bge-|e5-|nomic-embed|rerank/i.test(m));
+      return { id: s.id, label: s.label, baseUrl: `${s.base}/v1`, models: chat.length ? chat : models };
+    } catch {
+      return null;
+    }
+  };
+  return (await Promise.all(LOCAL_SERVERS.map(probe))).filter(Boolean);
+}
+
 // ---------- TI-84 ROM + save states ----------
 
 function romPath() {
@@ -199,6 +228,24 @@ function statePath(key: string) {
 }
 
 // ---------- static ----------
+
+// Scripts only from Axiom itself; no inline scripts, no eval. Photos may come from
+// Wikimedia, simulations from PhET; model calls go through this server.
+const CSP = [
+  "default-src 'self'",
+  "script-src 'self' 'wasm-unsafe-eval'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob: https://upload.wikimedia.org",
+  "font-src 'self' data:",
+  "connect-src 'self'",
+  "worker-src 'self' blob:",
+  "frame-src 'self' https://phet.colorado.edu",
+  "media-src 'self' blob:",
+  "object-src 'none'",
+  "base-uri 'none'",
+  "form-action 'none'",
+  "frame-ancestors 'self'",
+].join("; ");
 
 function serveStatic(req: http.IncomingMessage, res: http.ServerResponse, pathname: string) {
   const root = staticDir();
@@ -224,6 +271,8 @@ function serveStatic(req: http.IncomingMessage, res: http.ServerResponse, pathna
     "content-type": MIME[ext] || "application/octet-stream",
     "cache-control": immutable ? "public, max-age=31536000, immutable" : "no-cache",
     "x-content-type-options": "nosniff",
+    "referrer-policy": "no-referrer",
+    ...(ext === ".html" ? { "content-security-policy": CSP, "x-frame-options": "SAMEORIGIN" } : {}),
   });
   if (req.method === "HEAD") return res.end();
   fs.createReadStream(target).pipe(res);
@@ -247,7 +296,7 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
     await queueWrite(() => {
       if (body.model) writeJson(STATE_FILES.model, body.model);
       if (body.sessions) writeJson(STATE_FILES.sessions, body.sessions);
-      if (body.settings) writeJson(STATE_FILES.settings, body.settings);
+      if (body.settings) writeJson(STATE_FILES.settings, sealSettings(body.settings));
     });
     return send(res, 200, { ok: true, savedAt: Date.now() });
   }
@@ -271,6 +320,8 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
     const body = await readJsonBody<{ provider: ChatRequest["provider"] }>(req);
     return send(res, 200, await listModels(body.provider));
   }
+
+  if (p === "/api/local-models" && m === "GET") return send(res, 200, { servers: await detectLocalModels() });
 
   if (p === "/api/accounts" && m === "GET") {
     try {

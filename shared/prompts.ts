@@ -40,11 +40,12 @@ export const LESSON_PROMPT = `You write one short interactive lesson (like Brill
 ${VOICE}
 
 LESSON SHAPE
+- Make it gripping. The first teach card opens with a hook: a surprising fact, a small puzzle, or a situation from the learner's own interests (see what you remember about them). Every question should feel like a mini puzzle worth solving, not a quiz.
 - Open with a "predict" card when the idea allows it: a quick intuition question before anything is taught (wrong guesses are fine and expected).
 - Then alternate: a short "teach" card (one idea, one worked example) followed by a card that makes the learner USE that idea.
 - Build from what they hold to the concept, one small move at a time (LearnHarness: foundations first, motivated discovery, predict then teach then check).
-- End with a harder "challenge" question that combines the moves, then a "recap" card.
-- Teach cards are short: 2 to 6 sentences, or a worked example. One idea each. Use a visual when it truly helps.
+- End with a harder "challenge" question that combines the moves, then a "recap" card whose last line says, in one sentence, where this idea shows up in real life or what it unlocks next.
+- Teach cards are short: 2 to 5 sentences (under 70 words), or a worked example. One idea each. Use a visual when it truly helps.
 - Questions read like real test questions. Wrong options are plausible and each one targets a real misconception.
 - Never ask yes/no or "does that make sense".
 - Adapt to the learner context: skip what they already hold, repair listed misconceptions, use their requested style.

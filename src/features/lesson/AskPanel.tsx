@@ -5,7 +5,8 @@ import type { LessonCard } from "@/lib/lesson";
 import { ask, errorText, learnerContext, prompt } from "@/lib/ai";
 import { newSession } from "@/lib/chat";
 import { useStore } from "@/lib/store";
-import { uid } from "@/lib/util";
+import { cleanMessage, uid } from "@/lib/util";
+import { absorbMemories } from "@/lib/memory";
 import { useLesson } from "./state";
 import { Markdown } from "@/components/Markdown";
 import { Bot } from "@/components/Bot";
@@ -64,12 +65,13 @@ export function AskPanel({ lc, concept, answer, onClose }: { lc: LessonCard; con
     try {
       const wire: WireMessage[] = history.map((m) => ({ role: m.role, content: m.content }));
       const { text: out } = await ask({
-        system: `${prompt("tutor")}\n\n${learnerContext()}\n\n${context}`,
+        system: `${prompt("tutor")}\n\n${learnerContext({ remember: true })}\n\n${context}`,
         messages: wire,
         signal: ac.current.signal,
-        onDelta: (_t, full) => setMsgs([...history, { role: "assistant", content: full }]),
+        onDelta: (_t, full) => setMsgs([...history, { role: "assistant", content: cleanMessage(full) }]),
       });
-      setMsgs([...history, { role: "assistant", content: out || "(stopped)" }]);
+      absorbMemories(out, "chat");
+      setMsgs([...history, { role: "assistant", content: cleanMessage(out) || "(stopped)" }]);
     } catch (e) {
       setMsgs([...history, { role: "assistant", content: `⚠️ ${errorText(e)}` }]);
     } finally {

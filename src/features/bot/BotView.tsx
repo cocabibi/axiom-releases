@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, RotateCcw, Sparkles, Wand2, Square } from "lucide-react";
+import { Check, RotateCcw, Sparkles, Wand2, Square, Brain, X, Plus } from "lucide-react";
+import { forget, memories, remember } from "@/lib/memory";
 import type { Companion, CompanionTraits } from "@shared/types";
 import { COLORS, COMPANIONS, SHAPES, TONES, companionFromPreset, companionLine, toneById } from "@shared/companions";
 import { useStore } from "@/lib/store";
@@ -201,6 +202,8 @@ export function BotView() {
             </div>
           </section>
 
+          <MemorySection name={companion.name} />
+
           <section>
             <h2 className="mb-3 text-lg font-bold">Fine-tune</h2>
             <Card className="space-y-5 p-5">
@@ -232,5 +235,57 @@ export function BotView() {
         </div>
       </div>
     </div>
+  );
+}
+
+function MemorySection({ name }: { name: string }) {
+  const learner = useStore((s) => s.data.model.learner);
+  const list = memories(learner);
+  const [text, setText] = useState("");
+  const add = () => {
+    if (!text.trim()) return;
+    remember(text, "you");
+    setText("");
+  };
+  return (
+    <section>
+      <h2 className="mb-1 flex items-center gap-2 text-lg font-bold">
+        <Brain size={18} className="text-accent-2" /> What {name} remembers about you
+      </h2>
+      <p className="mb-3 text-sm text-dim">{name} picks these up as you chat and uses them to make lessons about things you care about. Delete anything, anytime.</p>
+      <Card className="p-3">
+        {list.length ? (
+          <ul className="divide-y divide-line-soft">
+            {list
+              .slice()
+              .reverse()
+              .map((m) => (
+                <li key={m.id} className="group flex items-start gap-3 px-2 py-2.5">
+                  <span className="min-w-0 flex-1 break-words text-[15px]">{m.text}</span>
+                  <button onClick={() => forget(m.id)} className="shrink-0 rounded-lg p-1 text-mute hover:bg-hover hover:text-bad" aria-label={`Forget: ${m.text}`} title="Forget this">
+                    <X size={15} />
+                  </button>
+                </li>
+              ))}
+          </ul>
+        ) : (
+          <div className="px-2 py-3 text-sm text-mute">Nothing yet. Tell {name} about yourself in chat, or add something here.</div>
+        )}
+        <div className="mt-2 flex gap-2 border-t border-line-soft px-1 pt-3">
+          <input
+            className={cx(inputCls, "h-10 py-0 text-sm")}
+            placeholder="e.g. I'm in 11th grade and I love rockets"
+            value={text}
+            maxLength={200}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && add()}
+            aria-label="Add something to remember"
+          />
+          <Button size="sm" className="h-10" onClick={add} disabled={!text.trim()}>
+            <Plus size={15} /> Add
+          </Button>
+        </div>
+      </Card>
+    </section>
   );
 }

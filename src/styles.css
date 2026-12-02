@@ -86,10 +86,26 @@
   color-scheme: dark;
   --titlebar-h: 0px;
   --titlebar-right: 0px;
+  --titlebar-left: 0px;
 }
 :root.desktop {
   --titlebar-h: 44px;
   --titlebar-right: 140px;
+}
+/* macOS: traffic lights sit on the left instead. */
+:root.desktop.mac {
+  --titlebar-right: 0px;
+  --titlebar-left: 78px;
+}
+
+/* High contrast: brighter text and borders. */
+:root.hc {
+  --color-dim: #e4e4e7;
+  --color-mute: #b4b4bc;
+  --color-line: #6b6b74;
+  --color-line-soft: #44444b;
+  --color-card: #141416;
+  --color-card-2: #1f1f23;
 }
 
 html,

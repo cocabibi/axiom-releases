@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Companion } from "@shared/types";
 import { cx } from "@/lib/util";
 
@@ -121,7 +121,92 @@ function Face({ mood, ink, eyeY }: { mood: Mood; ink: string; eyeY: number }) {
   );
 }
 
-export function Bot({ companion, mood = "idle", size = 64, float = true, className }: { companion: Pick<Companion, "color" | "shape">; mood?: Mood; size?: number; float?: boolean; className?: string }) {
+type Engine = typeof import("./bot3d/engine");
+let engine: Engine | null = null;
+let engineLoad: Promise<Engine | null> | null = null;
+let engineFailed = false;
+function loadEngine() {
+  engineLoad ??= import("./bot3d/engine")
+    .then((m) => {
+      if (!m.webglAvailable()) {
+        engineFailed = true;
+        return null;
+      }
+      engine = m;
+      return m;
+    })
+    .catch(() => {
+      engineFailed = true;
+      return null;
+    });
+  return engineLoad;
+}
+
+interface BotProps {
+  companion: Pick<Companion, "color" | "shape">;
+  mood?: Mood;
+  size?: number;
+  /** Animate (float, blink, follow the pointer). Small bots are drawn once. */
+  float?: boolean;
+  className?: string;
+}
+
+/**
+ * The companion, in real 3D when the device supports WebGL. The flat drawing
+ * shows first and is swapped out as soon as the 3D engine has loaded.
+ */
+export function Bot(props: BotProps) {
+  const { companion, mood = "idle", size = 64, float = true, className } = props;
+  const [ready, setReady] = useState(() => !!engine);
+  const [failed, setFailed] = useState(engineFailed);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const handle = useRef<ReturnType<Engine["attach"]>>(null);
+  const animate = float && size >= 40;
+
+  useEffect(() => {
+    if (engine || engineFailed) return;
+    let alive = true;
+    void loadEngine().then((m) => {
+      if (!alive) return;
+      if (m) setReady(true);
+      else setFailed(true);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!ready || !engine || !canvas.current) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    canvas.current.width = Math.round(size * 1.5 * dpr);
+    canvas.current.height = Math.round(size * 1.5 * dpr);
+    handle.current = engine.attach(canvas.current, { color: companion.color, shape: companion.shape }, mood, animate, () => setFailed(true));
+    if (!handle.current) setFailed(true);
+    return () => {
+      handle.current?.destroy();
+      handle.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, size, animate]);
+
+  useEffect(() => {
+    handle.current?.setLook({ color: companion.color, shape: companion.shape });
+  }, [companion.color, companion.shape]);
+  useEffect(() => {
+    handle.current?.setMood(mood);
+  }, [mood]);
+
+  if (failed || !ready) return <BotSvg {...props} float={float && !ready ? float : false} />;
+  // The canvas is 1.5x the box so the glow and jumps aren't clipped.
+  return (
+    <div className={cx("relative inline-block shrink-0", className)} style={{ width: size, height: size }} aria-hidden>
+      <canvas ref={canvas} className="pointer-events-none absolute" style={{ width: size * 1.5, height: size * 1.5, left: -size * 0.25, top: -size * 0.25 }} />
+    </div>
+  );
+}
+
+export function BotSvg({ companion, mood = "idle", size = 64, float = true, className }: BotProps) {
   const fill = companion.color;
   const dark = shade(fill, -70);
   const ink = isLight(fill) ? "#0b0b0c" : "#ffffff";
@@ -146,11 +231,13 @@ export function Bot({ companion, mood = "idle", size = 64, float = true, classNa
   );
 }
 
-export function SpeechBubble({ children, className, side = "left" }: { children: ReactNode; className?: string; side?: "left" | "bottom" }) {
+export function SpeechBubble({ children, className, side = "left" }: { children: ReactNode; className?: string; side?: "left" | "bottom" | "top" }) {
   return (
     <div className={cx("relative min-w-0 rounded-2xl border border-line bg-card-2 px-4 py-2.5 text-[15px] leading-snug animate-pop", className)}>
       {side === "left" ? (
         <span className="absolute -left-[7px] top-4 h-3 w-3 rotate-45 border-b border-l border-line bg-card-2" />
+      ) : side === "top" ? (
+        <span className="absolute -top-[7px] left-1/2 h-3 w-3 -translate-x-1/2 rotate-45 border-l border-t border-line bg-card-2" />
       ) : (
         <span className="absolute -top-[7px] left-6 h-3 w-3 rotate-45 border-l border-t border-line bg-card-2" />
       )}

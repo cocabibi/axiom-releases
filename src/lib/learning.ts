@@ -9,7 +9,8 @@ import { addDays, clamp, dayKey } from "./util";
 export function statusFor(c: Pick<Concept, "mastery" | "evidence">): ConceptStatus {
   const m = c.mastery;
   const last = c.evidence[c.evidence.length - 1];
-  if (m >= 0.85 && c.evidence.length >= 2) return "mastered";
+  const placed = c.evidence.some((e) => e.type === "placement" || e.type === "inferred");
+  if (m >= 0.85 && (c.evidence.length >= 2 || placed)) return "mastered";
   if (last && last.score < 0.5 && m >= 0.35) return "shaky";
   if (m > 0.02 || c.evidence.length) return "learning";
   return "unknown";
@@ -21,6 +22,14 @@ export function applyEvidence(c: Concept, score: number, type: string, weight = 
   c.mastery = clamp(c.mastery + alpha * (clamp(score) - c.mastery));
   c.certainty = clamp((c.certainty ?? 0) + 0.12 * weight);
   c.evidence = [...c.evidence, { ts: now, type, score: clamp(score) }].slice(-60);
+  c.status = statusFor(c);
+  c.updatedAt = now;
+}
+
+/** A level check showed they already know this (or something built on it). */
+export function markKnown(c: Concept, type: "placement" | "inferred", now = Date.now()) {
+  c.mastery = Math.max(c.mastery, type === "placement" ? 0.92 : 0.86);
+  c.evidence = [...c.evidence, { ts: now, type, score: 1 }].slice(-60);
   c.status = statusFor(c);
   c.updatedAt = now;
 }
@@ -302,11 +311,12 @@ export function nextConcept(goal: Goal, model: Model): Concept | null {
   return null;
 }
 
-export type NodeState = "mastered" | "current" | "started" | "locked";
+/** Nothing is ever locked: "upcoming" only means not started yet. */
+export type NodeState = "mastered" | "current" | "started" | "upcoming";
 
-export function nodeState(c: Concept, current: Concept | null, unlocked: Set<string>): NodeState {
+export function nodeState(c: Concept, current: Concept | null): NodeState {
   if (c.status === "mastered") return "mastered";
   if (current && c.id === current.id) return "current";
-  if (c.evidence.length || unlocked.has(c.id)) return "started";
-  return "locked";
+  if (c.evidence.length) return "started";
+  return "upcoming";
 }

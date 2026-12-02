@@ -10,7 +10,9 @@ interface LessonState {
   ac: AbortController | null;
   masteryBefore: Record<string, number>;
   startLesson: (conceptId: string, goalId?: string, kind?: "lesson" | "practice") => void;
-  startReview: (concepts: Concept[]) => void;
+  startReview: (concepts: Concept[], kind?: "review" | "placement", goalId?: string) => void;
+  /** A quick level check across a goal that skips what the learner already knows. */
+  startPlacement: (goalId: string) => void;
   retry: () => void;
   close: () => void;
   patch: (fn: (run: LessonRun) => void) => void;
@@ -83,7 +85,23 @@ export const useLesson = create<LessonState>((set, get) => ({
       });
   },
 
-  startReview(concepts) {
+  startPlacement(goalId) {
+    const { data } = useStore.getState();
+    const goal = data.model.goals[goalId];
+    if (!goal) return;
+    // Spread the questions across the whole path, skipping what's already mastered.
+    const order = (goal.plan?.length ? goal.plan : goal.conceptIds).map((id) => data.model.concepts[id]).filter((c) => c && c.status !== "mastered");
+    const n = Math.min(8, order.length);
+    const picks: Concept[] = [];
+    for (let i = 0; i < n; i++) picks.push(order[Math.floor(((i + 0.5) * order.length) / n)]);
+    if (!picks.length) {
+      useStore.getState().toast({ text: "You've already mastered everything on this path." });
+      return;
+    }
+    get().startReview(picks, "placement", goalId);
+  },
+
+  startReview(concepts, kind = "review", goalId) {
     if (!needModel()) return;
     if (!concepts.length) return;
     get().ac?.abort();
@@ -92,10 +110,11 @@ export const useLesson = create<LessonState>((set, get) => ({
     const { data } = useStore.getState();
     const run: LessonRun = {
       id: uid("r"),
-      kind: "review",
+      kind,
+      goalId,
       conceptIds: pickList.map((c) => c.id),
-      title: "Review",
-      emoji: "🔁",
+      title: kind === "placement" ? "Find my level" : "Review",
+      emoji: kind === "placement" ? "🧭" : "🔁",
       cards: [],
       streaming: true,
       startedAt: Date.now(),
@@ -122,9 +141,9 @@ export const useLesson = create<LessonState>((set, get) => ({
   retry() {
     const run = get().run;
     if (!run) return;
-    if (run.kind === "review") {
+    if (run.kind === "review" || run.kind === "placement") {
       const concepts = run.conceptIds.map((id) => useStore.getState().data.model.concepts[id]).filter(Boolean);
-      get().startReview(concepts);
+      get().startReview(concepts, run.kind, run.goalId);
     } else get().startLesson(run.conceptIds[0], run.goalId, run.kind);
   },
 

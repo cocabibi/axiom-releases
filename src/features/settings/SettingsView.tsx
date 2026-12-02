@@ -7,6 +7,7 @@ import { useStore } from "@/lib/store";
 import { getJson, sendJson } from "@/lib/api";
 import { ask, errorText } from "@/lib/ai";
 import { syncNow, useSyncStatus } from "@/lib/sync";
+import { openFeedback } from "@/lib/feedback";
 import { Button, Card, Field, Modal, Segmented, Switch, inputCls, Pill, Spinner } from "@/components/ui";
 import { cx, timeAgo } from "@/lib/util";
 
@@ -247,7 +248,9 @@ function ModelTab() {
         </Button>
       </Section>
 
-      <Section title="Or use an API key" desc="Any OpenAI-compatible provider works, including a model running on this computer.">
+      <LocalModels current={provider} onUse={(p) => setProvider(p)} />
+
+      <Section title="Or use an API key" desc="Any OpenAI-compatible provider works.">
         <Card className="space-y-4 p-5">
           <Field label="Provider">
             <select
@@ -346,6 +349,88 @@ function ModelTab() {
 
       <RelaySection />
     </>
+  );
+}
+
+interface LocalServer {
+  id: string;
+  label: string;
+  baseUrl: string;
+  models: string[];
+}
+
+export function useLocalModels() {
+  const [servers, setServers] = useState<LocalServer[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const scan = async () => {
+    setBusy(true);
+    try {
+      setServers((await getJson<{ servers: LocalServer[] }>("/api/local-models")).servers);
+    } catch {
+      setServers([]);
+    } finally {
+      setBusy(false);
+    }
+  };
+  useEffect(() => {
+    void scan();
+  }, []);
+  return { servers, busy, scan };
+}
+
+export function localProvider(s: LocalServer, model: string): Provider {
+  return { id: `local-${s.id}`, label: `${s.label} (this computer)`, baseUrl: s.baseUrl, apiKey: "", model, temperature: 0.6, jsonMode: true };
+}
+
+function LocalModels({ current, onUse }: { current: Provider; onUse: (p: Provider) => void }) {
+  const { servers, busy, scan } = useLocalModels();
+  const [picked, setPicked] = useState<Record<string, string>>({});
+  return (
+    <Section title="Run a model on this computer" desc="Private, free, and works offline. Axiom finds Ollama, LM Studio, llama.cpp, Jan, vLLM and KoboldCpp automatically.">
+      <Card className="p-4">
+        {!servers ? (
+          <div className="flex items-center gap-2 text-sm text-mute">
+            <Spinner size={15} /> Looking for local models…
+          </div>
+        ) : servers.length ? (
+          <div className="space-y-3">
+            {servers.map((s) => {
+              const model = picked[s.id] ?? (current.baseUrl === s.baseUrl ? current.model : s.models[0]) ?? "";
+              const active = current.baseUrl === s.baseUrl;
+              return (
+                <div key={s.id} className="flex flex-wrap items-center gap-3">
+                  <div className="min-w-[120px] font-semibold">
+                    {s.label} {active && <Pill tone="accent">In use</Pill>}
+                  </div>
+                  <select className={cx(inputCls, "h-10 min-w-0 flex-1 py-0")} value={model} onChange={(e) => setPicked({ ...picked, [s.id]: e.target.value })} aria-label={`${s.label} model`}>
+                    {s.models.length ? s.models.map((m) => <option key={m}>{m}</option>) : <option value="">No models loaded</option>}
+                  </select>
+                  <Button
+                    size="sm"
+                    variant={active && current.model === model ? "soft" : "primary"}
+                    disabled={!model || (active && current.model === model)}
+                    onClick={() => {
+                      onUse(localProvider(s, model));
+                      useStore.getState().toast({ text: `Using ${model} on ${s.label}.`, tone: "good" });
+                    }}
+                  >
+                    {active && current.model === model ? "Using" : "Use"}
+                  </Button>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="text-sm leading-relaxed text-dim">
+            No local model found. Install <a className="text-accent-2 hover:underline" href="https://ollama.com" target="_blank" rel="noreferrer">Ollama</a> and run <code className="rounded bg-card-2 px-1.5 py-0.5 font-mono text-[13px]">ollama pull qwen3</code>, or open LM Studio and start its local server. Then check again.
+            <div className="mt-1 text-mute">Smaller models are quicker but can write weaker lessons; 8B+ works well for most subjects.</div>
+          </div>
+        )}
+        <Button size="sm" variant="ghost" className="mt-3" onClick={() => void scan()} disabled={busy}>
+          {busy ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />} Check again
+        </Button>
+      </Card>
+    </Section>
   );
 }
 
@@ -458,6 +543,56 @@ function LearningTab() {
               <Switch checked={row.value} onChange={row.set} label={row.label} />
             </div>
           ))}
+        </Card>
+      </Section>
+      <Section title="Accessibility" desc="Make Axiom comfortable to read and use. Everything also works with the keyboard and screen readers.">
+        <Card className="space-y-5 p-5">
+          <div>
+            <div className="mb-2 font-semibold">Text size</div>
+            <Segmented
+              value={String(s.textScale ?? 1)}
+              onChange={(v) => set((d) => void (d.textScale = Number(v)))}
+              options={[
+                { value: "0.9", label: "Small" },
+                { value: "1", label: "Normal" },
+                { value: "1.15", label: "Large" },
+                { value: "1.3", label: "Extra large" },
+              ]}
+            />
+          </div>
+          <div className="flex items-center gap-4">
+            <div className="min-w-0 flex-1">
+              <div className="font-semibold">High contrast</div>
+              <div className="text-sm text-mute">Brighter text and borders.</div>
+            </div>
+            <Switch checked={!!s.highContrast} onChange={(v) => set((d) => void (d.highContrast = v))} label="High contrast" />
+          </div>
+          <div>
+            <div className="mb-2 font-semibold">Read-aloud speed</div>
+            <Segmented
+              value={(() => {
+                try {
+                  return localStorage.getItem("axiom.speechRate") || "1";
+                } catch {
+                  return "1";
+                }
+              })()}
+              onChange={(v) => {
+                try {
+                  localStorage.setItem("axiom.speechRate", v);
+                } catch {
+                  /* ignore */
+                }
+                set((d) => void (d.speechRate = Number(v)));
+              }}
+              options={[
+                { value: "0.8", label: "Slower" },
+                { value: "1", label: "Normal" },
+                { value: "1.25", label: "Faster" },
+              ]}
+            />
+            <div className="mt-1.5 text-sm text-mute">Use the speaker button on any lesson card to hear it.</div>
+          </div>
         </Card>
       </Section>
     </>
@@ -662,6 +797,7 @@ function AboutTab() {
                   {update.status === "progress" && `Downloading… ${Math.round(update.percent ?? 0)}%`}
                   {update.status === "ready" && `Version ${update.version} is ready.`}
                   {update.status === "error" && "Couldn't check right now."}
+                  {update.status === "store" && "Updates come from the Microsoft Store."}
                 </span>
               )}
               {update?.status === "ready" && (
@@ -673,6 +809,7 @@ function AboutTab() {
           )}
         </Card>
       </Section>
+      <FeedbackSection />
       <Section title="Credits">
         <div className="space-y-2 text-sm text-dim">
           <p>Teaching method: LearnHarness (probe, plan, one step at a time).</p>
@@ -681,5 +818,42 @@ function AboutTab() {
         </div>
       </Section>
     </>
+  );
+}
+
+export function FeedbackSection() {
+  const [kind, setKind] = useState<"bug" | "idea">("idea");
+  const [text, setText] = useState("");
+  return (
+    <Section title="Send feedback" desc="Opens a GitHub issue in your browser with your note filled in. You see everything before it's sent, and nothing else from Axiom (no chats, keys or progress) is included.">
+      <Card className="space-y-3 p-5">
+        <Segmented
+          value={kind}
+          onChange={setKind}
+          options={[
+            { value: "idea", label: "Suggest an idea" },
+            { value: "bug", label: "Report a problem" },
+          ]}
+        />
+        <textarea
+          className={cx(inputCls, "min-h-[110px] resize-y")}
+          placeholder={kind === "bug" ? "What happened, and what did you expect?" : "What would make Axiom better for you?"}
+          value={text}
+          maxLength={4000}
+          onChange={(e) => setText(e.target.value)}
+          aria-label="Your feedback"
+        />
+        <Button
+          variant="primary"
+          disabled={!text.trim()}
+          onClick={() => {
+            openFeedback(kind, kind === "bug" ? `Problem: ${text.trim().slice(0, 60)}` : `Idea: ${text.trim().slice(0, 60)}`, text);
+            setText("");
+          }}
+        >
+          Open in GitHub
+        </Button>
+      </Card>
+    </Section>
   );
 }

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { X, Flame, MessageCircleQuestion, RefreshCw, Sparkles, Zap, Flag } from "lucide-react";
+import { X, Flame, MessageCircleQuestion, RefreshCw, Sparkles, Zap, Flag, Volume2, VolumeX } from "lucide-react";
 import { useLesson } from "./state";
 import { ChoiceCard, ExplainCard, InputCard, OrderCard, TeachCard, type Answer } from "./Cards";
 import { LessonComplete } from "./Complete";
@@ -13,6 +13,8 @@ import { Markdown, MathText } from "@/components/Markdown";
 import { errorText, isAbort } from "@/lib/ai";
 import { play } from "@/lib/sound";
 import { cx } from "@/lib/util";
+import { canSpeak, speak, stopSpeaking } from "@/lib/speech";
+import { openFeedback } from "@/lib/feedback";
 
 type Phase = "answering" | "grading" | "checked";
 
@@ -51,6 +53,7 @@ export function LessonPlayer() {
   const [xp, setXp] = useState(0);
   const [summary, setSummary] = useState<LessonSummary | null>(null);
   const [askOpen, setAskOpen] = useState(false);
+  const [speaking, setSpeaking] = useState(false);
   const [quitOpen, setQuitOpen] = useState(false);
   const [again, setAgain] = useState<{ text: string; busy: boolean } | null>(null);
   const [tip] = useState(() => TIPS[Math.floor(Math.random() * TIPS.length)]);
@@ -84,7 +87,10 @@ export function LessonPlayer() {
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: 0 });
+    stopSpeaking();
+    setSpeaking(false);
   }, [index]);
+  useEffect(() => () => stopSpeaking(), []);
 
   // Take focus away from whatever was clicked to open the lesson, so Enter can't re-trigger it.
   const rootRef = useRef<HTMLDivElement>(null);
@@ -133,7 +139,7 @@ export function LessonPlayer() {
         setLine({ text: companionLine(companion, "wrong"), mood: "sad" });
         play("wrong");
         // Missed questions come back once at the end.
-        if (!lc.retry && card.type !== "explain") {
+        if (!lc.retry && card.type !== "explain" && run.kind !== "placement") {
           patch((x) => {
             const copy = toLessonCard(card, lc.conceptId);
             copy.retry = true;
@@ -247,34 +253,55 @@ export function LessonPlayer() {
   })();
   const missNote = card?.type === "choice" && typeof answer === "number" && !right ? card.misses?.[answer] : null;
 
+  const botMood: Mood = phase === "grading" ? "think" : (line?.mood ?? "idle");
+  const botLine = phase === "grading" ? "Let me check that…" : line?.text;
+  const cardText = !card
+    ? ""
+    : card.type === "teach" || card.type === "recap"
+      ? `${card.type === "teach" && card.title ? `${card.title}. ` : ""}${card.body}`
+      : `${card.prompt}${"options" in card ? ". " + card.options.map((o, i) => `Option ${i + 1}: ${o}`).join(". ") : ""}`;
+  const toggleSpeak = () => {
+    if (speaking) {
+      stopSpeaking();
+      setSpeaking(false);
+    } else {
+      setSpeaking(true);
+      speak(cardText, () => setSpeaking(false));
+    }
+  };
+  const reportCard = () =>
+    openFeedback("lesson", `Lesson card problem: ${run.title}`, `What's wrong with this card?\n\n\n\nCard (from the lesson "${run.title}"):\n\n\`\`\`json\n${JSON.stringify(card, null, 2).slice(0, 3000)}\n\`\`\``);
+  const primaryVariant = phase === "checked" ? (feedbackTone === "bad" ? "bad" : feedbackTone === "partial" ? "gold" : feedbackTone === "neutral" ? "accent" : "good") : question ? "good" : "primary";
+  const primaryLabel = phase === "checked" || !question ? (card?.type === "recap" ? "Finish" : "Continue") : "Check";
+
   return (
     <div ref={rootRef} tabIndex={-1} data-lesson-root className="fixed inset-0 z-40 flex flex-col bg-black outline-none animate-fade">
       {/* Top bar */}
-      <div className="drag flex h-[max(64px,var(--titlebar-h))] shrink-0 items-center gap-4 pl-4 pr-[max(16px,var(--titlebar-right))]">
+      <div className="drag flex h-[max(56px,var(--titlebar-h))] shrink-0 items-center gap-3 pl-[max(12px,var(--titlebar-left))] pr-[max(16px,var(--titlebar-right))]">
         <button onClick={requestClose} className="no-drag rounded-xl p-2 text-mute hover:bg-hover hover:text-ink" aria-label="Close lesson">
-          <X size={24} />
+          <X size={22} />
         </button>
-        <ProgressBar value={progress} className="no-drag min-w-0 flex-1" height={16} />
-        <div className="no-drag flex shrink-0 items-center gap-3 text-sm font-bold">
+        <div className="no-drag mx-auto flex w-full max-w-[1060px] min-w-0 items-center gap-3">
+          <ProgressBar value={progress} className="min-w-0 flex-1" height={14} />
           {combo >= 2 && (
-            <span className="inline-flex items-center gap-1 text-flame animate-pop" title="Answers in a row">
-              <Flame size={18} fill="currentColor" /> {combo}
+            <span className="inline-flex shrink-0 items-center gap-1 text-sm font-bold text-flame animate-pop" title="Answers in a row">
+              <Flame size={17} fill="currentColor" /> {combo}
             </span>
           )}
-          <span className="inline-flex items-center gap-1 text-gold" title="XP this lesson">
-            <Zap size={17} fill="currentColor" /> {xp}
+          <span className="inline-flex shrink-0 items-center gap-1 text-sm font-bold text-gold" title="XP this lesson">
+            <Zap size={16} fill="currentColor" /> {xp}
           </span>
         </div>
       </div>
 
       <div className="flex min-h-0 flex-1">
         <div ref={scrollRef} className="min-w-0 flex-1 overflow-y-auto">
-          <div className="mx-auto w-full max-w-[720px] px-5 pb-10 pt-4 sm:px-8">
+          <div className="flex min-h-full items-center justify-center px-4 pb-8 pt-2 sm:px-8">
             {run.error && !lc && index === 0 ? (
-              <div className="flex flex-col items-center py-16 text-center">
-                <Bot companion={companion} mood="sad" size={96} />
+              <div className="flex max-w-md flex-col items-center text-center animate-rise">
+                <Bot companion={companion} mood="sad" size={120} />
                 <div className="mt-5 text-xl font-bold">That lesson didn't load</div>
-                <div className="mt-2 max-w-md break-words text-dim">{run.error}</div>
+                <div className="mt-2 break-words text-dim">{run.error}</div>
                 <div className="mt-6 flex gap-3">
                   <Button variant="ghost" onClick={close}>
                     Close
@@ -285,143 +312,166 @@ export function LessonPlayer() {
                 </div>
               </div>
             ) : waiting ? (
-              <div className="flex flex-col items-center py-14 text-center">
-                <Bot companion={companion} mood="think" size={104} />
+              <div className="flex w-full max-w-md flex-col items-center text-center animate-rise">
+                <Bot companion={companion} mood="think" size={150} />
                 <div className="mt-6 text-2xl font-extrabold tracking-tight">{index === 0 ? `${companion.name} is writing your lesson` : "Writing the next card"}</div>
-                <div className="mt-2 text-dim">{run.title}</div>
-                <Dots className="mt-5 text-accent-2" />
-                {index === 0 && <div className="mt-10 max-w-sm text-sm text-mute">{tip}</div>}
-                <div className="mt-8 w-full space-y-3">
-                  <div className="shimmer h-6 w-2/3 rounded-lg" />
-                  <div className="shimmer h-4 w-full rounded-lg" />
-                  <div className="shimmer h-4 w-5/6 rounded-lg" />
-                </div>
+                <div className="mt-1.5 text-dim">{run.title}</div>
+                <Dots className="mt-4 text-accent-2" />
+                {index === 0 && <div className="mt-8 text-sm text-mute">{tip}</div>}
               </div>
             ) : lc ? (
-              <div key={lc.key}>
-                {lc.retry && (
-                  <div className="mb-4 inline-flex items-center gap-1.5 rounded-full border border-flame/40 bg-flame/10 px-3 py-1 text-xs font-bold uppercase tracking-wider text-flame">
-                    <RefreshCw size={12} /> Let's try this again
+              <div key={lc.key} className="flex w-full max-w-[1060px] flex-col items-center gap-5 md:flex-row md:items-center md:gap-10">
+                {/* The companion, beside the card on wide screens and above it on narrow ones. */}
+                <div className="flex w-full shrink-0 items-center gap-3 md:w-[210px] md:flex-col md:gap-4">
+                  <div className="hidden md:block">
+                    <Bot companion={companion} mood={botMood} size={150} />
                   </div>
-                )}
-                {question && line && (
-                  <div className="mb-6 flex items-center gap-3">
-                    <Bot companion={companion} mood={phase === "grading" ? "think" : line.mood} size={60} />
-                    <SpeechBubble>{phase === "grading" ? "Let me check that…" : line.text}</SpeechBubble>
+                  <div className="shrink-0 pl-3 md:hidden">
+                    <Bot companion={companion} mood={botMood} size={68} />
                   </div>
-                )}
-                {(card.type === "teach" || card.type === "recap") && <TeachCard lc={lc} />}
-                {(card.type === "choice" || card.type === "predict") && <ChoiceCard lc={lc} answer={answer} setAnswer={setAnswer} checked={phase !== "answering"} submit={() => void check()} />}
-                {card.type === "input" && <InputCard lc={lc} answer={answer} setAnswer={setAnswer} checked={phase !== "answering"} submit={() => void check()} />}
-                {card.type === "order" && <OrderCard lc={lc} answer={answer} setAnswer={setAnswer} checked={phase === "checked"} submit={() => void check()} />}
-                {card.type === "explain" && <ExplainCard lc={lc} answer={answer} setAnswer={setAnswer} checked={phase !== "answering"} submit={() => void check()} />}
-                {again && (
-                  <div className="mt-6 rounded-2xl border border-accent/40 bg-accent/5 p-5 animate-rise">
-                    <div className="mb-2 flex items-center gap-2 text-xs font-extrabold uppercase tracking-[0.14em] text-accent-2">
-                      <Sparkles size={14} /> Another way to see it
+                  {botLine && (
+                    <SpeechBubble side="left" className="md:hidden">
+                      {botLine}
+                    </SpeechBubble>
+                  )}
+                  {botLine && (
+                    <SpeechBubble side="top" className="hidden text-center md:block">
+                      {botLine}
+                    </SpeechBubble>
+                  )}
+                </div>
+
+                <div className="w-full min-w-0 max-w-[720px] flex-1">
+                  <div className="rounded-[28px] border border-line bg-card px-5 py-6 sm:px-8 sm:py-7">
+                    <div className="mb-3 flex items-center gap-2">
+                      {lc.retry && (
+                        <span className="inline-flex items-center gap-1.5 rounded-full border border-flame/40 bg-flame/10 px-3 py-1 text-xs font-bold uppercase tracking-wider text-flame">
+                          <RefreshCw size={12} /> Try this again
+                        </span>
+                      )}
+                      {lc.warmup && !lc.retry && (
+                        <span className="inline-flex items-center gap-1.5 rounded-full border border-blue/40 bg-blue/10 px-3 py-1 text-xs font-bold uppercase tracking-wider text-blue">
+                          <Flame size={12} /> Warm-up
+                        </span>
+                      )}
+                      <div className="flex-1" />
+                      {canSpeak() && (
+                        <button onClick={toggleSpeak} className="rounded-lg p-1.5 text-mute hover:bg-hover hover:text-ink" aria-label={speaking ? "Stop reading" : "Read this card aloud"} title={speaking ? "Stop reading" : "Read aloud"}>
+                          {speaking ? <VolumeX size={17} /> : <Volume2 size={17} />}
+                        </button>
+                      )}
+                      <button onClick={reportCard} className="rounded-lg p-1.5 text-mute hover:bg-hover hover:text-ink" aria-label="Report a problem with this card" title="Report a problem with this card">
+                        <Flag size={15} />
+                      </button>
                     </div>
-                    {again.text ? <Markdown text={again.text} /> : <Dots className="text-accent-2" />}
+
+                    {(card.type === "teach" || card.type === "recap") && <TeachCard lc={lc} />}
+                    {(card.type === "choice" || card.type === "predict") && <ChoiceCard lc={lc} answer={answer} setAnswer={setAnswer} checked={phase !== "answering"} submit={() => void check()} />}
+                    {card.type === "input" && <InputCard lc={lc} answer={answer} setAnswer={setAnswer} checked={phase !== "answering"} submit={() => void check()} />}
+                    {card.type === "order" && <OrderCard lc={lc} answer={answer} setAnswer={setAnswer} checked={phase === "checked"} submit={() => void check()} />}
+                    {card.type === "explain" && <ExplainCard lc={lc} answer={answer} setAnswer={setAnswer} checked={phase !== "answering"} submit={() => void check()} />}
+
+                    {phase === "checked" && result && (
+                      <div
+                        role="status"
+                        className={cx(
+                          "mt-6 rounded-2xl border-2 px-5 py-4 animate-rise",
+                          feedbackTone === "good" && "border-good/50 bg-good-bg",
+                          feedbackTone === "bad" && "border-bad/50 bg-bad-bg",
+                          feedbackTone === "partial" && "border-flame/50 bg-[#1f1405]",
+                          feedbackTone === "neutral" && "border-accent/50 bg-[#120d26]",
+                        )}
+                      >
+                        <div
+                          className={cx(
+                            "flex flex-wrap items-baseline gap-x-2 text-lg font-extrabold",
+                            feedbackTone === "good" && "text-good",
+                            feedbackTone === "bad" && "text-bad",
+                            feedbackTone === "partial" && "text-flame",
+                            feedbackTone === "neutral" && "text-accent-2",
+                          )}
+                        >
+                          {isPredict ? (result.correct ? "Good instinct!" : "Here's what happens") : right ? (lc.retry ? "Got it this time!" : "Correct!") : feedbackTone === "partial" ? "Almost there" : "Not quite"}
+                          {!isPredict && xpFor(card as never, result) > 0 && <span className="text-sm font-bold text-gold">+{xpFor(card as never, result)} XP</span>}
+                        </div>
+                        {!right && correctText && !isPredict && (
+                          <div className="mt-1 text-[15px]">
+                            <span className="font-semibold text-dim">Answer: </span>
+                            <MathText text={correctText} />
+                          </div>
+                        )}
+                        {missNote && <MathText text={missNote} className="mt-1 block text-[15px] text-dim" />}
+                        {result.feedback && <MathText text={result.feedback} className="mt-1 block text-[15px] text-dim" />}
+                        {"explain" in card && card.explain && (right || isPredict || !result.feedback) && <Markdown text={card.explain} className="mt-2 text-[15px] text-[#d4d4d8]" />}
+                        <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-sm font-semibold">
+                          {!right && !isPredict && !again && (
+                            <button onClick={() => void explainDifferently()} className="inline-flex items-center gap-1.5 text-accent-2 hover:underline">
+                              <Sparkles size={15} /> Explain differently
+                            </button>
+                          )}
+                          <button onClick={() => setAskOpen(true)} className="inline-flex items-center gap-1.5 text-dim hover:text-ink">
+                            <MessageCircleQuestion size={15} /> Ask {companion.name}
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {again && (
+                      <div className="mt-4 rounded-2xl border border-accent/40 bg-accent/5 p-5 animate-rise">
+                        <div className="mb-2 flex items-center gap-2 text-xs font-extrabold uppercase tracking-[0.14em] text-accent-2">
+                          <Sparkles size={14} /> Another way to see it
+                        </div>
+                        {again.text ? <Markdown text={again.text} /> : <Dots className="text-accent-2" />}
+                      </div>
+                    )}
+
+                    {/* Actions sit right under the work, not at the screen edge. */}
+                    <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-3">
+                      {phase === "grading" ? (
+                        <div className="flex items-center gap-3 text-dim">
+                          <Dots className="text-accent-2" /> Checking…
+                          <button onClick={skipGrading} className="text-sm text-mute hover:text-ink">
+                            Cancel
+                          </button>
+                        </div>
+                      ) : (
+                        phase === "answering" &&
+                        question && (
+                          <>
+                            <button onClick={() => setAskOpen(true)} className="inline-flex items-center gap-1.5 text-sm font-semibold text-dim hover:text-ink">
+                              <MessageCircleQuestion size={16} /> Ask {companion.name}
+                            </button>
+                            {card.type !== "predict" && (
+                              <button onClick={() => finishResult({ correct: false, score: 0, attempts: 1, answer: "(skipped)" })} className="inline-flex items-center gap-1.5 text-sm font-semibold text-mute hover:text-ink">
+                                I don't know
+                              </button>
+                            )}
+                          </>
+                        )
+                      )}
+                      <div className="flex-1" />
+                      <Button
+                        data-primary
+                        size="lg"
+                        className="w-full sm:w-auto sm:min-w-[170px]"
+                        variant={primaryVariant}
+                        disabled={phase === "grading" || (phase === "answering" && question && !canCheck)}
+                        onClick={() => void check()}
+                      >
+                        {primaryLabel}
+                      </Button>
+                    </div>
                   </div>
-                )}
+                  <div className="mt-3 hidden text-center text-xs text-mute md:block">
+                    {question && phase === "answering" ? (card.type === "choice" || card.type === "predict" ? "Press 1 to 4 to choose, Enter to check" : card.type === "explain" ? "Ctrl+Enter to check" : "Enter to check") : "Enter to continue"}
+                  </div>
+                </div>
               </div>
             ) : null}
           </div>
         </div>
         {askOpen && lc && <AskPanel key={lc.key} lc={lc} concept={concept} answer={result?.answer} onClose={() => setAskOpen(false)} />}
       </div>
-
-      {/* Footer: check / feedback */}
-      {lc && (
-        <div
-          data-lesson-footer
-          className={cx(
-            "shrink-0 border-t-2 transition-colors",
-            feedbackTone === "good" && "border-good/40 bg-good-bg",
-            feedbackTone === "bad" && "border-bad/40 bg-bad-bg",
-            feedbackTone === "partial" && "border-flame/40 bg-[#1f1405]",
-            feedbackTone === "neutral" && "border-accent/40 bg-[#120d26]",
-            !feedbackTone && "border-line-soft bg-black",
-          )}
-        >
-          <div className="mx-auto flex w-full max-w-[920px] flex-col gap-4 px-5 py-5 sm:flex-row sm:items-end sm:px-8">
-            <div className="min-w-0 flex-1">
-              {phase === "checked" && result ? (
-                <div className="animate-rise">
-                  <div
-                    className={cx(
-                      "text-xl font-extrabold",
-                      feedbackTone === "good" && "text-good",
-                      feedbackTone === "bad" && "text-bad",
-                      feedbackTone === "partial" && "text-flame",
-                      feedbackTone === "neutral" && "text-accent-2",
-                    )}
-                  >
-                    {isPredict ? (result.correct ? "Good instinct!" : "Here's what happens") : right ? (lc.retry ? "Got it this time!" : "Correct!") : feedbackTone === "partial" ? "Almost there" : "Not quite"}
-                    {!isPredict && xpFor(card as never, result) > 0 && <span className="ml-2 text-sm font-bold text-gold">+{xpFor(card as never, result)} XP</span>}
-                  </div>
-                  {!right && correctText && !isPredict && (
-                    <div className="mt-1 text-[15px]">
-                      <span className="font-semibold text-dim">Answer: </span>
-                      <MathText text={correctText} />
-                    </div>
-                  )}
-                  {missNote && <MathText text={missNote} className="mt-1 block text-[15px] text-dim" />}
-                  {result.feedback && <MathText text={result.feedback} className="mt-1 block text-[15px] text-dim" />}
-                  {"explain" in card && card.explain && (right || isPredict || !result.feedback) && (
-                    <div className="mt-2 max-h-40 overflow-y-auto pr-2 text-[15px] text-[#d4d4d8]">
-                      <Markdown text={card.explain} />
-                    </div>
-                  )}
-                  <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-sm font-semibold">
-                    {!right && !isPredict && !again && (
-                      <button onClick={() => void explainDifferently()} className="inline-flex items-center gap-1.5 text-accent-2 hover:underline">
-                        <Sparkles size={15} /> Explain differently
-                      </button>
-                    )}
-                    <button onClick={() => setAskOpen(true)} className="inline-flex items-center gap-1.5 text-dim hover:text-ink">
-                      <MessageCircleQuestion size={15} /> Ask {companion.name}
-                    </button>
-                  </div>
-                </div>
-              ) : phase === "grading" ? (
-                <div className="flex items-center gap-3 text-dim">
-                  <Dots className="text-accent-2" /> Checking your answer…
-                  <button onClick={skipGrading} className="text-sm text-mute hover:text-ink">
-                    Cancel
-                  </button>
-                </div>
-              ) : (
-                question && (
-                  <div className="flex items-center gap-4">
-                    <button onClick={() => setAskOpen(true)} className="hidden items-center gap-1.5 text-sm font-semibold text-dim hover:text-ink sm:inline-flex">
-                      <MessageCircleQuestion size={16} /> Ask {companion.name}
-                    </button>
-                    {card.type !== "predict" && (
-                      <button
-                        onClick={() => finishResult({ correct: false, score: 0, attempts: 1, answer: "(skipped)" })}
-                        className="hidden items-center gap-1.5 text-sm font-semibold text-mute hover:text-ink sm:inline-flex"
-                        title="Show me the answer"
-                      >
-                        <Flag size={14} /> I don't know
-                      </button>
-                    )}
-                  </div>
-                )
-              )}
-            </div>
-            <Button
-              data-primary
-              size="xl"
-              className="shrink-0 sm:min-w-[200px]"
-              variant={phase === "checked" ? (feedbackTone === "bad" ? "bad" : feedbackTone === "partial" ? "gold" : feedbackTone === "neutral" ? "accent" : "good") : question ? "good" : "primary"}
-              disabled={phase === "grading" || (phase === "answering" && question && !canCheck)}
-              onClick={() => void check()}
-            >
-              {phase === "checked" || !question ? (card.type === "recap" ? "Finish" : "Continue") : "Check"}
-            </Button>
-          </div>
-        </div>
-      )}
 
       <Modal
         open={quitOpen}

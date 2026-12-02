@@ -5,7 +5,7 @@ import { completeArrayItems, partialStringField } from "@shared/json";
 import { REVIEW_PROMPT, REPAIR_PROMPT } from "@shared/prompts";
 import { tryNumber } from "@shared/mathexpr";
 import { ask, askJson, learnerContext, prompt, styleInstructions } from "./ai";
-import { applyEvidence, chooseStyle, logActivity, rewardStyle, scheduleReview, touchStreak, XP, addXp, type LessonStyle } from "./learning";
+import { applyEvidence, chooseStyle, logActivity, markKnown, rewardStyle, scheduleReview, touchStreak, XP, addXp, type LessonStyle } from "./learning";
 import { useStore } from "./store";
 import { shuffle, uid } from "./util";
 
@@ -31,6 +31,8 @@ export interface LessonCard {
   retry?: boolean;
   /** For choice/predict: the shuffled order of option indexes. */
   order?: number[];
+  /** A quick recall question on an earlier concept. */
+  warmup?: boolean;
 }
 
 export interface CardResult {
@@ -44,7 +46,7 @@ export interface CardResult {
 
 export interface LessonRun {
   id: string;
-  kind: "lesson" | "review" | "practice";
+  kind: "lesson" | "review" | "practice" | "placement";
   goalId?: string;
   conceptIds: string[];
   title: string;
@@ -145,7 +147,32 @@ export function toLessonCard(card: Card, conceptId: string): LessonCard {
 
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 
-export function lessonContext(model: Model, concept: Concept, goal?: Goal, cardCount = 7, style?: LessonStyle) {
+/** An earlier idea worth a quick retrieval question at the start of this lesson. */
+export function pickWarmup(model: Model, concept: Concept, goal?: Goal): Concept | null {
+  const now = Date.now();
+  const pool = Object.values(model.concepts).filter(
+    (c) => c.id !== concept.id && c.evidence.length && c.mastery > 0.3 && (!goal || c.goalIds.includes(goal.id) || concept.prereqs.includes(c.id)),
+  );
+  if (!pool.length) return null;
+  // Prefer what's due, then what it builds on, then what was learned longest ago.
+  const score = (c: Concept) => (c.srs && c.srs.due <= now ? 3 : 0) + (concept.prereqs.includes(c.id) ? 2 : 0) + (c.lastTaughtAt ? Math.min(1, (now - c.lastTaughtAt) / 6048e5) : 0.5);
+  return pool.sort((a, b) => score(b) - score(a))[0];
+}
+
+/** The last few things they studied, so the lesson can pick up the thread. */
+function recentLessons(model: Model, exclude: string) {
+  return Object.values(model.concepts)
+    .filter((c) => c.id !== exclude && c.lastTaughtAt)
+    .sort((a, b) => (b.lastTaughtAt ?? 0) - (a.lastTaughtAt ?? 0))
+    .slice(0, 3)
+    .map((c) => {
+      const last = c.chains?.[c.chains.length - 1];
+      return `- ${c.name} (mastery ${pct(c.mastery)})${last && last.verdict !== "correct" ? `; they missed: "${last.prompt.slice(0, 120)}"` : ""}`;
+    })
+    .join("\n");
+}
+
+export function lessonContext(model: Model, concept: Concept, goal?: Goal, cardCount = 7, style?: LessonStyle, warmup?: Concept | null) {
   const prereqs = concept.prereqs
     .map((id) => model.concepts[id])
     .filter(Boolean)
@@ -166,7 +193,15 @@ export function lessonContext(model: Model, concept: Concept, goal?: Goal, cardC
     chains ? `WHAT THEY HAVE SHOWN BEFORE:\n${chains}` : "",
     misc ? `KNOWN MISCONCEPTIONS TO REPAIR:\n${misc}` : "",
     style ? `STYLE FOR THIS LESSON: ${styleInstructions(style)}` : "",
-    `LENGTH: about ${cardCount} cards in total, including the recap.`,
+    (() => {
+      const recent = recentLessons(model, concept.id);
+      return recent ? `WHAT THEY STUDIED RECENTLY (connect to it when natural, in one sentence, like a tutor who remembers them):
+${recent}` : "";
+    })(),
+    warmup
+      ? `WARM-UP: make the very first card ONE quick question (choice or input) that makes them recall an earlier idea: "${warmup.name}" (${warmup.summary}). Add "warmup": "${warmup.id}" to that card. Then start the new concept.`
+      : "",
+    `LENGTH: about ${cardCount} cards in total, including the recap${warmup ? " and the warm-up" : ""}.`,
   ]
     .filter(Boolean)
     .join("\n\n");
@@ -191,7 +226,8 @@ export async function generateLesson(args: {
   const style = chooseStyle(data.model.learner, args.concept.kind);
   const count = CARD_COUNT[settings.lessonLength] ?? 8;
   const system = `${prompt("lesson")}\n\n${learnerContext()}`;
-  const user = lessonContext(data.model, args.concept, args.goal, count, style);
+  const warmup = pickWarmup(data.model, args.concept, args.goal);
+  const user = lessonContext(data.model, args.concept, args.goal, count, style, warmup);
   let emitted = 0;
   const cards: LessonCard[] = [];
   let title = "";
@@ -203,7 +239,13 @@ export async function generateLesson(args: {
     if (items.length > emitted) {
       for (const raw of items.slice(emitted)) {
         const c = normalizeCard(raw);
-        if (c) cards.push(toLessonCard(c, args.concept.id));
+        if (!c) continue;
+        // The warm-up question counts toward the earlier concept it reviews.
+        const w = (raw as Record<string, unknown>)?.warmup;
+        const isWarm = !!warmup && isQuestion(c) && (w === warmup.id || (w && cards.length === 0));
+        const lc = toLessonCard(c, isWarm ? warmup!.id : args.concept.id);
+        if (isWarm) lc.warmup = true;
+        cards.push(lc);
       }
       emitted = items.length;
       args.onCards(cards.slice(), title, emoji);
@@ -370,13 +412,13 @@ export function xpFor(card: QuestionCard, r: CardResult): number {
 export function recordAnswer(run: LessonRun, lc: LessonCard, r: CardResult) {
   const card = lc.card;
   if (!isQuestion(card)) return;
-  const weight = card.type === "predict" ? 0.25 : run.kind === "review" ? 1.2 : lc.retry ? 0.6 : card.type === "explain" ? 1.2 : 1;
+  const weight = card.type === "predict" ? 0.25 : run.kind === "placement" ? 0.4 : run.kind === "review" ? 1.2 : lc.retry ? 0.6 : card.type === "explain" ? 1.2 : 1;
   const xp = xpFor(card, r);
   useStore.getState().mutate(["model", "settings"], (d) => {
     const c = d.model.concepts[lc.conceptId];
     if (c && !(card.type === "predict" && !r.correct)) {
       // A wrong prediction before teaching is expected, not evidence of a gap.
-      applyEvidence(c, r.score, run.kind === "review" ? "review" : card.type === "predict" ? "probe" : "check", weight);
+      applyEvidence(c, r.score, run.kind === "review" ? "review" : card.type === "predict" || run.kind === "placement" ? "probe" : "check", weight);
       c.chains = [
         ...(c.chains ?? []),
         { ts: Date.now(), prompt: "prompt" in card ? card.prompt : "", answer: r.answer, summary: r.feedback, verdict: r.correct ? "correct" : r.score > 0.3 ? "partial" : "incorrect", score: r.score },
@@ -431,10 +473,25 @@ export function finishLesson(run: LessonRun, masteryBefore: Record<string, numbe
     for (const [id, scores] of perConcept) {
       const c = d.model.concepts[id];
       if (!c) continue;
-      scheduleReview(c, scores.reduce((s, v) => s + v, 0) / scores.length);
-      c.lastTaughtAt = Date.now();
+      const acc = scores.reduce((s, v) => s + v, 0) / scores.length;
+      if (run.kind === "placement") {
+        if (acc < 0.8) continue;
+        // Knowing this means its foundations are known too.
+        markKnown(c, "placement");
+        const seen = new Set<string>();
+        const stack = [...c.prereqs];
+        while (stack.length) {
+          const p = d.model.concepts[stack.pop()!];
+          if (!p || seen.has(p.id)) continue;
+          seen.add(p.id);
+          if (!p.evidence.length) markKnown(p, "inferred");
+          stack.push(...p.prereqs);
+        }
+      }
+      scheduleReview(c, acc);
+      if (run.kind !== "placement") c.lastTaughtAt = Date.now();
     }
-    if (run.style && run.kind !== "review") {
+    if (run.style && run.kind !== "review" && run.kind !== "placement") {
       const kind = d.model.concepts[run.conceptIds[0]]?.kind;
       rewardStyle(d.model.learner, run.style, accuracy, kind);
     }
@@ -442,7 +499,7 @@ export function finishLesson(run: LessonRun, masteryBefore: Record<string, numbe
     // Finishing anything counts for the streak, even a rough review.
     touchStreak(d.settings);
     logActivity(d.model.learner, {
-      lessons: run.kind === "review" ? 0 : 1,
+      lessons: run.kind === "review" || run.kind === "placement" ? 0 : 1,
       reviews: run.kind === "review" ? 1 : 0,
       minutes: Math.max(1, Math.round(seconds / 60)),
     });

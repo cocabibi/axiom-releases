@@ -9,6 +9,7 @@ import { Bot, SpeechBubble } from "@/components/Bot";
 import { Button, ProgressBar, inputCls } from "@/components/ui";
 import { Logo } from "@/components/Logo";
 import { cx } from "@/lib/util";
+import { localProvider, useLocalModels } from "@/features/settings/SettingsView";
 
 type Step = "welcome" | "bot" | "tone" | "goal" | "model";
 const STEPS: Step[] = ["welcome", "bot", "tone", "goal", "model"];
@@ -168,6 +169,7 @@ function ModelStep({ onDone }: { onDone: () => void }) {
       .catch(() => setAccounts([]));
   }, []);
   const grok = accounts?.find((a) => a.id === "grok");
+  const local = useLocalModels();
   const signedIn = accounts?.filter((a) => a.signedIn) ?? [];
 
   const use = (id: string) => {
@@ -204,6 +206,20 @@ function ModelStep({ onDone }: { onDone: () => void }) {
           <Button key={a.id} variant="primary" size="xl" block onClick={() => use(a.id)}>
             <Check size={18} /> Use {a.name ?? a.label ?? a.id}
             {a.who ? ` (${a.who})` : ""}
+          </Button>
+        ))}
+        {(local.servers ?? []).filter((sv) => sv.models.length).map((sv) => (
+          <Button
+            key={sv.id}
+            variant="soft"
+            size="xl"
+            block
+            onClick={() => {
+              mutate(["settings"], (d) => void (d.settings.settings.provider = localProvider(sv, sv.models[0])));
+              onDone();
+            }}
+          >
+            Use {sv.models[0]} on {sv.label} (offline)
           </Button>
         ))}
         {!accounts && (

@@ -57,7 +57,7 @@ export function readState() {
   return {
     model: readJson<unknown>(STATE_FILES.model, null),
     sessions: readJson<unknown>(STATE_FILES.sessions, null),
-    settings: readJson<unknown>(STATE_FILES.settings, null),
+    settings: openSettings(readJson<unknown>(STATE_FILES.settings, null)),
   };
 }
 
@@ -73,4 +73,47 @@ export function deviceId(): string {
   ensureDir(dataDir());
   fs.writeFileSync(file, JSON.stringify({ id, name: os.hostname() }), "utf8");
   return id;
+}
+
+// ---------- API keys at rest ----------
+// In the desktop app, keys in settings.json are encrypted with the OS keychain
+// (Windows DPAPI, macOS Keychain, Linux Secret Service) via Electron safeStorage.
+
+export interface SecretCodec {
+  encrypt(plain: string): string;
+  decrypt(sealed: string): string;
+}
+export const SEALED = "enc:v1:";
+let codec: SecretCodec | null = null;
+export function setSecretCodec(c: SecretCodec | null) {
+  codec = c;
+}
+
+export function openSecret(v: string): string {
+  if (!v.startsWith(SEALED)) return v;
+  if (!codec) return "";
+  try {
+    return codec.decrypt(v.slice(SEALED.length));
+  } catch {
+    return "";
+  }
+}
+
+function mapKeys(file: unknown, fn: (k: string) => string): unknown {
+  if (!file || typeof file !== "object") return file;
+  const f = structuredClone(file) as { settings?: { provider?: { apiKey?: string }; savedProviders?: Array<{ apiKey?: string }> } };
+  const s = f.settings;
+  if (!s) return f;
+  if (s.provider && typeof s.provider.apiKey === "string") s.provider.apiKey = fn(s.provider.apiKey);
+  if (Array.isArray(s.savedProviders)) for (const p of s.savedProviders) if (p && typeof p.apiKey === "string") p.apiKey = fn(p.apiKey);
+  return f;
+}
+
+export function sealSettings(file: unknown): unknown {
+  if (!codec) return file;
+  return mapKeys(file, (k) => (k && !k.startsWith(SEALED) ? SEALED + codec!.encrypt(k) : k));
+}
+
+export function openSettings(file: unknown): unknown {
+  return mapKeys(file, openSecret);
 }

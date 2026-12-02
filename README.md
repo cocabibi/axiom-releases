@@ -1,20 +1,24 @@
 # Axiom
 
-An adaptive learning partner for Windows. Tell it a goal, and it builds a path of bite-sized lessons, teaches one idea at a time in the voice of a bot you design, and schedules reviews right before you'd forget.
+An adaptive learning partner for Windows, macOS and Linux. Tell it a goal, and it builds a path of bite-sized lessons, teaches one idea at a time in the voice of a bot you design, and schedules reviews right before you'd forget.
 
-**Download:** grab the latest `Axiom-Setup-*.exe` from [Releases](https://github.com/cocabibi/axiom-releases/releases). Installed copies update themselves.
+**Download** the latest from [Releases](https://github.com/cocabibi/axiom-releases/releases): `Axiom-Setup-*.exe` for Windows, `Axiom-*-mac.dmg` for macOS, `Axiom-*.AppImage` or `.deb` for Linux. Windows and Linux copies update themselves.
+
+> First launch: Windows may say "Windows protected your PC" (click **More info → Run anyway**), and macOS may say the app is from an unidentified developer (right-click → **Open**). That's because the app isn't code-signed yet, not because anything is wrong.
 
 [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/6rgp7zz4wrc)
 
 Axiom is free. If it helps you learn, you can [buy me a coffee](https://buymeacoffee.com/6rgp7zz4wrc).
 
-## 2.0 highlights
+## Highlights
 
-- **Learn path:** units of lessons that wind down the page, a START marker on the next one, crowns on what you've mastered.
-- **Lessons rebuilt:** predict, teach, multiple choice, typed answers, put in order, explain in your own words, recap. Instant checking, "Explain differently", missed questions come back, XP and streaks.
-- **My bot:** six companions (Nova, Orin, Rook, Pixel, Vega, Bolt), nine vibes from Socratic to Unhinged, or write your own tone. Tune humor, warmth, length, challenge and formality.
-- **Review, Knowledge, Progress:** spaced repetition, a library of every concept, and stats on how you actually learn best.
-- **Your accounts:** Grok, ChatGPT, Claude or Gemini sign-in, or any API key, including local models.
+- **3D companions** that float, blink, follow your cursor and react to every answer. Pick from six, recolor and reshape them, and choose how they talk: Socratic, coach, hype, unhinged, or your own custom tone.
+- **A learning path for any goal**, with nothing locked. A 2-minute level check skips what you already know, and the coach tells you what to do next.
+- **Interactive lessons**: predict, teach, multiple choice, typed answers, put in order, explain in your own words. Instant checking, "explain differently", warm-ups on older ideas, missed questions come back.
+- **A tutor that remembers you**: your interests, your class, what trips you up. You can see and delete everything it remembers.
+- **Spaced-repetition reviews**, a library of every concept, and stats on how you actually learn best.
+- **Any AI**: Grok, ChatGPT, Claude or Gemini sign-in, an API key, or a model running on your own computer (Ollama, LM Studio and more), fully offline.
+- **Accessible**: text size, high contrast, read-aloud, full keyboard support.
 
 Updating from 1.x keeps your goals, progress, chats, streak and Grok sign-in. See [CHANGELOG.md](CHANGELOG.md).
 
@@ -27,7 +31,8 @@ npm install
 npm run mock      # optional fake model at http://127.0.0.1:4399/v1 for testing
 npm run dev       # local server + Vite at http://localhost:5173 (data in ./.dev-data)
 npm test          # unit tests
-npm run dist:win  # build the Windows installer into release/
+npm run dist:win  # build the Windows installer into release/ (dist:mac and dist:linux on those systems)
+npm run icons     # redraw the app icon from scripts/make-icons.mjs
 ```
 
 | Path | What it is |
@@ -45,6 +50,8 @@ npm run dist:win  # build the Windows installer into release/
 | `resources/server` | School relay shim and account sync helpers |
 | `public/ti84` | TI-84 Plus CE emulator (MIT, bring your own ROM) |
 | `docs/` | Teaching methodology (LearnHarness) |
+
+Pushing a tag like `v2.1.0` runs `.github/workflows/build.yml`, which builds the Windows, macOS and Linux installers and attaches them to that release.
 
 Data lives in `~/.axiom` (`model.json`, `sessions.json`, `settings.json`, `images/`), written atomically with a `.bak` copy.
 

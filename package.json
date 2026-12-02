@@ -1,9 +1,12 @@
 {
   "name": "axiom",
   "productName": "Axiom",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Axiom: an adaptive learning partner that learns how you learn.",
-  "author": "Axiom",
+  "author": {
+    "name": "cocabibi",
+    "email": "cocabibi@users.noreply.github.com"
+  },
   "license": "UNLICENSED",
   "private": true,
   "type": "module",
@@ -18,7 +21,10 @@
     "test": "vitest run",
     "mock": "node scripts/mock-llm.mjs",
     "desktop": "npm run build && electron .",
-    "dist:win": "npm run build && electron-builder --win --publish never"
+    "dist:win": "npm run build && electron-builder --win --publish never",
+    "dist:mac": "npm run build && electron-builder --mac --publish never",
+    "dist:linux": "npm run build && electron-builder --linux --publish never",
+    "icons": "node scripts/make-icons.mjs"
   },
   "dependencies": {
     "electron-updater": "^6.8.11"
@@ -32,6 +38,7 @@
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.187.0",
     "@vitejs/plugin-react": "^6.3.0",
     "canvas-confetti": "^1.9.4",
     "electron": "^45.5.0",
@@ -55,7 +62,8 @@
     "typescript": "^7.0.2",
     "vite": "^8.4.1",
     "vitest": "^5.1.2",
-    "zustand": "^5.1.0"
+    "zustand": "^5.1.0",
+    "three": "^0.187.0"
   },
   "build": {
     "appId": "com.axiom.app",
@@ -112,6 +120,47 @@
         "repo": "axiom-releases",
         "releaseType": "release"
       }
-    ]
-  }
+    ],
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "universal"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "universal"
+          ]
+        }
+      ],
+      "icon": "resources/icons/icon.png",
+      "category": "public.app-category.education",
+      "artifactName": "Axiom-${version}-mac.${ext}"
+    },
+    "linux": {
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "deb",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "resources/icons/icon.png",
+      "category": "Education",
+      "synopsis": "An adaptive learning partner",
+      "artifactName": "Axiom-${version}-${arch}.${ext}",
+      "maintainer": "cocabibi"
+    }
+  },
+  "homepage": "https://github.com/cocabibi/axiom-releases"
 }

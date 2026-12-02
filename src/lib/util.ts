@@ -50,7 +50,10 @@ export const cx = (...c: Array<string | false | null | undefined>) => c.filter(B
 
 /** Strip the 1.x hidden control block and other machine text from a message. */
 export function cleanMessage(text: string): string {
-  return text.replace(/<axiom>[\s\S]*?(<\/axiom>|$)/g, "").trim();
+  return text
+    .replace(/<axiom>[\s\S]*?(<\/axiom>|$)/g, "")
+    .replace(/<remember>[\s\S]*?(<\/remember>|$)/gi, "")
+    .trim();
 }
 
 const TEX_SYMBOLS: Record<string, string> = {

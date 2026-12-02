@@ -11,6 +11,7 @@ import { LearnView } from "./features/learn/LearnView";
 import { useSync } from "./lib/sync";
 import { useInbox } from "./lib/inbox";
 import { cx } from "./lib/util";
+import { hideBoot } from "./lib/boot";
 
 const LessonPlayer = lazy(() => import("./features/lesson/LessonPlayer").then((m) => ({ default: m.LessonPlayer })));
 const ChatView = lazy(() => import("./features/chat/ChatView").then((m) => ({ default: m.ChatView })));
@@ -37,6 +38,8 @@ export function App() {
   const view = useStore((s) => s.view);
   const onboarded = useStore((s) => s.data.settings.settings.onboarded);
   const reduced = useStore((s) => s.data.settings.settings.reducedMotion);
+  const textScale = useStore((s) => Number(s.data.settings.settings.textScale) || 1);
+  const highContrast = useStore((s) => !!s.data.settings.settings.highContrast);
   const calcOpen = useStore((s) => s.calcOpen);
   const run = useLesson((s) => s.run);
 
@@ -45,9 +48,18 @@ export function App() {
   }, [load]);
   useEffect(() => {
     document.documentElement.classList.toggle("reduce-motion", !!reduced);
+    void import("./components/bot3d/engine").then((m) => m.setReducedMotion(!!reduced)).catch(() => {});
   }, [reduced]);
+  useEffect(() => {
+    document.documentElement.classList.toggle("hc", highContrast);
+    // Zoom scales everything (text, spacing, buttons) so nothing gets cut off.
+    (document.body.style as CSSStyleDeclaration & { zoom: string }).zoom = textScale === 1 ? "" : String(textScale);
+  }, [textScale, highContrast]);
   useSync(ready);
   useInbox(ready);
+  useEffect(() => {
+    if (ready || loadError) hideBoot();
+  }, [ready, loadError]);
 
   if (loadError)
     return (
@@ -60,12 +72,7 @@ export function App() {
         </Button>
       </div>
     );
-  if (!ready)
-    return (
-      <div className="flex h-full items-center justify-center">
-        <Logo size={56} className="animate-pulse" />
-      </div>
-    );
+  if (!ready) return null; // the startup animation in index.html is showing
 
   if (!onboarded)
     return (

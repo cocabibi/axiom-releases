@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import crypto from "node:crypto";
 import { createRequire } from "node:module";
-import { dataDir, readJson, writeJson } from "./store";
+import { dataDir, openSecret, readJson, writeJson } from "./store";
 import { resourcesDir } from "./paths";
 
 const req = createRequire(__filename);
@@ -91,6 +91,8 @@ async function accountContext(cfg: SyncConfig) {
   let accounts: any[] = [];
   try {
     accounts = await lib.loadAccounts(dataDir());
+    // API keys are encrypted at rest; hand the sync helpers the usable key.
+    accounts = accounts.map((a) => (typeof a.token === "string" ? { ...a, token: openSecret(a.token) } : a)).filter((a) => a.token !== "");
   } catch {
     /* no accounts */
   }

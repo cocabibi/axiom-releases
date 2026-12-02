@@ -19,6 +19,8 @@ declare global {
 }
 
 if (window.axiomDesktop) document.documentElement.classList.add("desktop");
+if (window.axiomDesktop?.platform === "darwin") document.documentElement.classList.add("mac");
+
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

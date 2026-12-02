@@ -6,6 +6,8 @@ import { ask, errorText, learnerContext, prompt } from "./ai";
 import { legacyAttachments, wirePayload } from "./attachments";
 import { useStore } from "./store";
 import { cleanMessage, uid } from "./util";
+import { goalsOverview } from "./coach";
+import { absorbMemories } from "./memory";
 
 interface Live {
   text: string;
@@ -47,7 +49,9 @@ const MAX_TURNS = 30;
 async function buildContext(s: Session): Promise<WireMessage[]> {
   const { model } = useStore.getState().data;
   const goal = s.goalId ? model.goals[s.goalId] : undefined;
-  const sys = [prompt("tutor"), learnerContext()];
+  const sys = [prompt("tutor"), learnerContext({ remember: true })];
+  const overview = goalsOverview(model);
+  if (overview) sys.push(overview);
   if (goal) {
     const learned = goal.conceptIds
       .map((id) => model.concepts[id])
@@ -116,7 +120,8 @@ export async function respond(sessionId: string) {
       },
     });
     text = r.text;
-    if (!text.trim() && !r.aborted) error = "The model sent an empty reply. Try again.";
+    absorbMemories(text, "chat");
+    if (!cleanMessage(text).trim() && !r.aborted) error = "The model sent an empty reply. Try again.";
   } catch (e) {
     error = errorText(e);
   } finally {

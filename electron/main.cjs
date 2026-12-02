@@ -1,7 +1,7 @@
 // Axiom desktop shell: starts the local server in-process and opens the window.
 "use strict";
 
-const { app, BrowserWindow, Menu, dialog, ipcMain, nativeTheme, screen, session, shell } = require("electron");
+const { app, BrowserWindow, Menu, dialog, ipcMain, nativeTheme, safeStorage, screen, session, shell } = require("electron");
 const fs = require("node:fs");
 const net = require("node:net");
 const os = require("node:os");
@@ -106,6 +106,17 @@ async function startServer() {
   process.env.AXIOM_VERSION = app.getVersion();
   if (!process.env.AXIOM_DATA_DIR) process.env.AXIOM_DATA_DIR = path.join(os.homedir(), ".axiom");
   serverMod = require(path.join(ROOT, "dist-server", "server.cjs"));
+  // Keep API keys encrypted on disk with the OS keychain when it's available.
+  try {
+    if (safeStorage.isEncryptionAvailable()) {
+      serverMod.setSecretCodec({
+        encrypt: (plain) => safeStorage.encryptString(plain).toString("base64"),
+        decrypt: (sealed) => safeStorage.decryptString(Buffer.from(sealed, "base64")),
+      });
+    }
+  } catch (e) {
+    log("keychain unavailable", String(e));
+  }
   const port = await pickPort();
   const { port: actual } = await serverMod.start({ port, host: "127.0.0.1" });
   origin = `http://127.0.0.1:${actual}`;
@@ -234,7 +245,8 @@ function sendUpdate(s) {
   if (win && !win.isDestroyed()) win.webContents.send("axiom:update", s);
 }
 function setupUpdates() {
-  if (isDev) return;
+  // Microsoft Store installs are updated by the Store.
+  if (isDev || process.windowsStore) return;
   try {
     updater = require("electron-updater").autoUpdater;
   } catch (e) {
@@ -268,6 +280,7 @@ ipcMain.handle("axiom:openExternal", (_e, url) => {
 });
 ipcMain.handle("axiom:dataDir", () => process.env.AXIOM_DATA_DIR);
 ipcMain.handle("axiom:checkUpdates", async () => {
+  if (process.windowsStore) return { status: "store" };
   if (!updater) return { status: isDev ? "none" : "error" };
   try {
     const r = await updater.checkForUpdates();
@@ -288,6 +301,19 @@ ipcMain.on("axiom:version", (e) => {
   e.returnValue = app.getVersion();
 });
 
+// ---------- lockdown ----------
+// No webviews, no navigation away from Axiom, no new windows, in any frame.
+app.on("web-contents-created", (_e, contents) => {
+  contents.on("will-attach-webview", (e) => e.preventDefault());
+  contents.on("will-navigate", (e, url) => {
+    if (!origin || !url.startsWith(origin)) e.preventDefault();
+  });
+  contents.setWindowOpenHandler(({ url }) => {
+    if (url.startsWith("https://")) shell.openExternal(url);
+    return { action: "deny" };
+  });
+});
+
 // ---------- lifecycle ----------
 app.on("second-instance", () => {
   if (!win) return;
@@ -297,7 +323,8 @@ app.on("second-instance", () => {
 });
 
 app.whenReady().then(async () => {
-  Menu.setApplicationMenu(null);
+  // macOS needs an app menu for Cmd+Q and Cmd+C/V; Windows and Linux use none.
+  Menu.setApplicationMenu(process.platform === "darwin" ? Menu.buildFromTemplate([{ role: "appMenu" }, { role: "editMenu" }, { role: "windowMenu" }]) : null);
   session.defaultSession.setPermissionRequestHandler((_wc, permission, cb) => cb(permission === "clipboard-sanitized-write" || permission === "clipboard-read"));
   try {
     await startServer();
