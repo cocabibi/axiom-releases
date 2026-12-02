@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.1.2
+
+- Wide bodies like the prism now fit inside their frame instead of spilling onto the text below.
+- Your bot's face stays centered whatever it's wearing. The view only pulls back when a tall hat needs the room.
+
 ## 2.1.1
 
 ### Build your own bot

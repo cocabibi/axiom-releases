@@ -588,7 +588,12 @@ class Rig {
     for (const o of [this.head, this.faceItem, this.extra]) if (o) this.body.add(o);
   }
 
-  /** Frames the camera so tall hats and stretched bodies stay in view. */
+  /**
+   * Frames the camera. The body always fits inside the view's box (a sphere of
+   * radius 1 fills it at the base distance) and stays centred, so faces line up
+   * across bots. Hats, rings and jumps may use the extra margin of the canvas,
+   * which is 1.5 times the box; the camera only pulls back when they need more.
+   */
   private refit() {
     const { sx, sy, sz } = this.look;
     this.body.position.set(0, 0, 0);
@@ -599,11 +604,22 @@ class Rig {
       this.ringWrap.scale.set(sx, sy, sz);
     }
     this.group.updateMatrixWorld(true);
-    const box = new THREE.Box3().setFromObject(this.group);
-    const cy = (box.min.y + box.max.y) / 2;
-    const halfY = (box.max.y - box.min.y) / 2 + 0.3;
-    const halfX = Math.max(-box.min.x, box.max.x, -box.min.z, box.max.z) + 0.12;
-    this.fit = { cy, dist: BASE_DIST * Math.max(1, Math.max(halfY, halfX) / 1.45) };
+    const g = this.spec.body;
+    if (!g.boundingBox) g.computeBoundingBox();
+    const b = g.boundingBox!;
+    const cy = ((b.min.y + b.max.y) / 2) * sy;
+    const bodyHalf = Math.max(((b.max.y - b.min.y) / 2) * sy, Math.max(-b.min.x, b.max.x) * sx, Math.max(-b.min.z, b.max.z) * sz);
+    const all = new THREE.Box3().setFromObject(this.group);
+    const BOX = 1.1; // half the box at the base distance
+    const CANVAS = 1.62; // half the canvas at the base distance
+    const k = Math.max(
+      1,
+      bodyHalf / BOX,
+      Math.max(-all.min.x, all.max.x, -all.min.z, all.max.z) / CANVAS,
+      (all.max.y + 0.25 - cy) / CANVAS, // 0.25 of headroom for the happy jump
+      (cy - all.min.y) / CANVAS,
+    );
+    this.fit = { cy, dist: BASE_DIST * k };
   }
 
   // Animation state
