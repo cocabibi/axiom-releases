@@ -58,6 +58,7 @@ export function normalizeVoice(raw: unknown): VoiceSettings {
     engine: r.engine === "system" || r.engine === "off" || r.engine === "grok" ? r.engine : d.engine,
     replies: typeof r.replies === "boolean" ? r.replies : d.replies,
     lessons: typeof r.lessons === "boolean" ? r.lessons : d.lessons,
+    systemVoice: typeof r.systemVoice === "string" ? r.systemVoice.slice(0, 200) : "",
   };
 }
 

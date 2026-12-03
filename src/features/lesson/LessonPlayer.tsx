@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { X, Flame, MessageCircleQuestion, RefreshCw, Sparkles, Zap, Flag, Volume2, VolumeX } from "lucide-react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { X, Flame, MessageCircleQuestion, RefreshCw, Sparkles, Zap, Flag, Volume2, VolumeX, Calculator, Settings as SettingsIcon } from "lucide-react";
 import { useLesson } from "./state";
 import { ChoiceCard, ExplainCard, InputCard, OrderCard, TeachCard, type Answer } from "./Cards";
 import { LessonComplete } from "./Complete";
@@ -13,9 +13,12 @@ import { Markdown, MathText } from "@/components/Markdown";
 import { errorText, isAbort } from "@/lib/ai";
 import { play } from "@/lib/sound";
 import { cx } from "@/lib/util";
-import { canSpeak, speak, stopSpeaking } from "@/lib/speech";
-import { say, useVoice } from "@/lib/voice";
+import { stopSpeaking } from "@/lib/speech";
+import { readAloud, say, useReading, useVoice } from "@/lib/voice";
 import { openFeedback } from "@/lib/feedback";
+
+const CalculatorPanel = lazy(() => import("@/features/calculator/CalculatorPanel").then((m) => ({ default: m.CalculatorPanel })));
+const SettingsView = lazy(() => import("@/features/settings/SettingsView").then((m) => ({ default: m.SettingsView })));
 
 type Phase = "answering" | "grading" | "checked";
 
@@ -60,7 +63,11 @@ export function LessonPlayer() {
   const [xp, setXp] = useState(0);
   const [summary, setSummary] = useState<LessonSummary | null>(null);
   const [askOpen, setAskOpen] = useState(false);
-  const [speaking, setSpeaking] = useState(false);
+  // The calculator and settings stay reachable in the middle of a lesson.
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const calcOpen = useStore((s) => s.calcOpen);
+  const setUi = useStore((s) => s.set);
+  const speaking = useReading((s) => s.id === "card");
   const [quitOpen, setQuitOpen] = useState(false);
   const [again, setAgain] = useState<{ text: string; busy: boolean } | null>(null);
   const [tip] = useState(() => TIPS[Math.floor(Math.random() * TIPS.length)]);
@@ -95,7 +102,6 @@ export function LessonPlayer() {
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: 0 });
     stopSpeaking();
-    setSpeaking(false);
   }, [index]);
   useEffect(() => () => stopSpeaking(), []);
 
@@ -201,6 +207,12 @@ export function LessonPlayer() {
     const onKey = (e: KeyboardEvent) => {
       if (summary || quitOpen || e.repeat) return;
       const t = e.target as HTMLElement;
+      if (settingsOpen) {
+        if (e.key === "Escape") setSettingsOpen(false);
+        return;
+      }
+      // Typing into the calculator never answers the card.
+      if (t.closest?.("[data-calc]")) return;
       const typing = t.tagName === "TEXTAREA" || (t.tagName === "INPUT" && (t as HTMLInputElement).type !== "range");
       if (e.key === "Escape") {
         if (askOpen) setAskOpen(false);
@@ -228,7 +240,7 @@ export function LessonPlayer() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [check, phase, card, lc, askOpen, summary, quitOpen, run.results, close]);
+  }, [check, phase, card, lc, askOpen, summary, quitOpen, run.results, close, settingsOpen]);
 
   const requestClose = () => {
     if (summary || !Object.keys(run.results).length) close();
@@ -267,14 +279,10 @@ export function LessonPlayer() {
     : card.type === "teach" || card.type === "recap"
       ? `${card.type === "teach" && card.title ? `${card.title}. ` : ""}${card.body}`
       : `${card.prompt}${"options" in card ? ". " + card.options.map((o, i) => `Option ${i + 1}: ${o}`).join(". ") : ""}`;
+  // Reads the card, and after checking also the answer and its explanation.
   const toggleSpeak = () => {
-    if (speaking) {
-      stopSpeaking();
-      setSpeaking(false);
-    } else {
-      setSpeaking(true);
-      speak(cardText, () => setSpeaking(false));
-    }
+    const after = phase === "checked" && result ? [right ? "Correct." : correctText ? `The answer is ${correctText}.` : "", "explain" in (card ?? {}) ? String((card as { explain?: string }).explain ?? "") : ""].filter(Boolean).join(" ") : "";
+    readAloud("card", [cardText, after].filter(Boolean).join(". "));
   };
   const reportCard = () =>
     openFeedback("lesson", `Lesson card problem: ${run.title}`, `What's wrong with this card?\n\n\n\nCard (from the lesson "${run.title}"):\n\n\`\`\`json\n${JSON.stringify(card, null, 2).slice(0, 3000)}\n\`\`\``);
@@ -299,9 +307,28 @@ export function LessonPlayer() {
             <Zap size={16} fill="currentColor" /> {xp}
           </span>
         </div>
+        <div className="no-drag flex shrink-0 items-center gap-1">
+          <button
+            onClick={() => setUi({ calcOpen: !calcOpen })}
+            className={cx("rounded-xl p-2 transition-colors", calcOpen ? "bg-accent/15 text-accent-2" : "text-mute hover:bg-hover hover:text-ink")}
+            aria-label={calcOpen ? "Close calculator" : "Open calculator"}
+            aria-pressed={calcOpen}
+            title="Calculator"
+          >
+            <Calculator size={20} />
+          </button>
+          <button onClick={() => setSettingsOpen(true)} className="rounded-xl p-2 text-mute hover:bg-hover hover:text-ink" aria-label="Settings" title="Settings">
+            <SettingsIcon size={20} />
+          </button>
+        </div>
       </div>
 
       <div className="flex min-h-0 flex-1">
+        {calcOpen && (
+          <Suspense fallback={null}>
+            <CalculatorPanel />
+          </Suspense>
+        )}
         <div ref={scrollRef} className="min-w-0 flex-1 overflow-y-auto">
           <div className="flex min-h-full items-center justify-center px-4 pb-8 pt-2 sm:px-8">
             {run.error && !lc && index === 0 ? (
@@ -349,7 +376,7 @@ export function LessonPlayer() {
                 </div>
 
                 <div className="w-full min-w-0 max-w-[720px] flex-1">
-                  <div className="rounded-[28px] border border-line bg-card px-5 py-6 sm:px-8 sm:py-7">
+                  <div className="rounded-[28px] border border-line bg-card px-5 py-6 sm:px-8 sm:py-7" data-read>
                     <div className="mb-3 flex items-center gap-2">
                       {lc.retry && (
                         <span className="inline-flex items-center gap-1.5 rounded-full border border-flame/40 bg-flame/10 px-3 py-1 text-xs font-bold uppercase tracking-wider text-flame">
@@ -362,11 +389,15 @@ export function LessonPlayer() {
                         </span>
                       )}
                       <div className="flex-1" />
-                      {canSpeak() && (
-                        <button onClick={toggleSpeak} className="rounded-lg p-1.5 text-mute hover:bg-hover hover:text-ink" aria-label={speaking ? "Stop reading" : "Read this card aloud"} title={speaking ? "Stop reading" : "Read aloud"}>
-                          {speaking ? <VolumeX size={17} /> : <Volume2 size={17} />}
-                        </button>
-                      )}
+                      <button
+                        onClick={toggleSpeak}
+                        className={cx("inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-semibold transition-colors", speaking ? "bg-accent/15 text-accent-2" : "text-mute hover:bg-hover hover:text-ink")}
+                        aria-label={speaking ? "Stop reading" : "Read this card aloud"}
+                        title={speaking ? "Stop reading" : "Read aloud (Alt+R)"}
+                      >
+                        {speaking ? <VolumeX size={16} /> : <Volume2 size={16} />}
+                        <span className="max-sm:hidden">{speaking ? "Stop" : "Read aloud"}</span>
+                      </button>
                       <button onClick={reportCard} className="rounded-lg p-1.5 text-mute hover:bg-hover hover:text-ink" aria-label="Report a problem with this card" title="Report a problem with this card">
                         <Flag size={15} />
                       </button>
@@ -500,6 +531,23 @@ export function LessonPlayer() {
           <p className="text-dim">Your answers so far are saved. You'll miss the lesson bonus and the review schedule update.</p>
         </div>
       </Modal>
+      {settingsOpen && (
+        <div className="absolute inset-0 z-50 flex justify-end bg-black/60 animate-fade" onMouseDown={(e) => e.target === e.currentTarget && setSettingsOpen(false)}>
+          <div className="flex h-full w-full max-w-[920px] flex-col border-l border-line-soft bg-bg" role="dialog" aria-modal="true" aria-label="Settings">
+            <div className="flex h-14 shrink-0 items-center justify-between border-b border-line-soft px-5">
+              <div className="font-bold">Settings</div>
+              <button onClick={() => setSettingsOpen(false)} className="rounded-xl p-2 text-mute hover:bg-hover hover:text-ink" aria-label="Close settings">
+                <X size={20} />
+              </button>
+            </div>
+            <div className="min-h-0 flex-1">
+              <Suspense fallback={null}>
+                <SettingsView />
+              </Suspense>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

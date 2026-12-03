@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowUp, Copy, Check, FileText, Paperclip, Pencil, Plus, RefreshCw, Search, Square, Trash2, X, Sigma, MessageSquare, AlertTriangle, Brain, AudioLines } from "lucide-react";
-import { speaker, stopVoice, type Speaker } from "@/lib/voice";
+import { ArrowUp, Copy, Check, FileText, Paperclip, Pencil, Plus, RefreshCw, Search, Square, Trash2, X, Sigma, MessageSquare, AlertTriangle, Brain, AudioLines, Volume2 } from "lucide-react";
+import { readAloud, speaker, stopVoice, useReading, type Speaker } from "@/lib/voice";
 
 const VoiceMode = lazy(() => import("@/features/voice/VoiceMode").then((m) => ({ default: m.VoiceMode })));
 import type { Attachment, ChatMessage, Session } from "@shared/types";
@@ -192,7 +192,7 @@ function Conversation({ session }: { session: Session }) {
           <VoiceMode sessionId={session.id} onClose={() => setTalking(false)} />
         </Suspense>
       )}
-      <div ref={scrollRef} onScroll={onScroll} className="min-h-0 flex-1 overflow-y-auto">
+      <div ref={scrollRef} onScroll={onScroll} className="min-h-0 flex-1 overflow-y-auto" data-read>
         <div className="mx-auto w-full max-w-3xl space-y-6 px-5 py-6">
           {session.messages.length === 0 && !live && <Empty title="Say hi" body={`${companion.name} is ready.`} />}
           {session.messages.map((m) => (
@@ -215,6 +215,15 @@ function Conversation({ session }: { session: Session }) {
       </div>
       <Composer onSend={(t, a) => send(session.id, t, a)} busy={!!live} onStop={() => stop(session.id)} />
     </div>
+  );
+}
+
+function ReadButton({ id, text }: { id: string; text: string }) {
+  const on = useReading((s) => s.id === id);
+  return (
+    <IconButton label={on ? "Stop reading" : "Read aloud"} className={cx("h-7 w-7", on && "text-accent-2")} onClick={() => readAloud(id, text)}>
+      {on ? <Square size={13} /> : <Volume2 size={14} />}
+    </IconButton>
   );
 }
 
@@ -355,6 +364,7 @@ function MessageView({ m, sessionId, isLast, busy }: { m: ChatMessage; sessionId
           >
             {copied ? <Check size={14} /> : <Copy size={14} />}
           </IconButton>
+          <ReadButton id={`msg-${m.id}`} text={text} />
           {isLast && !busy && (
             <IconButton label="Try again" className="h-7 w-7" onClick={() => void regenerate(sessionId)}>
               <RefreshCw size={14} />

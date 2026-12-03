@@ -247,6 +247,8 @@ export interface VoiceSettings {
   replies: boolean;
   /** Say feedback out loud during lessons. */
   lessons: boolean;
+  /** Name of the computer voice to use (empty: pick a good one automatically). */
+  systemVoice?: string;
 }
 
 export interface Settings {

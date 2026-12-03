@@ -20,7 +20,7 @@ Axiom is free. If it helps you learn, you can [buy me a coffee](https://buymeaco
 - **Spaced-repetition reviews**, a library of every concept, and stats on how you actually learn best.
 - **Any AI**: Grok, ChatGPT, Claude or Gemini sign-in, an API key, or a model running on your own computer (Ollama, LM Studio and more), fully offline.
 - **Sync**: goals, progress, chats, your bot and your preferences follow you between computers. API keys and sign-ins stay on each one.
-- **Accessible**: text size, high contrast, read-aloud, full keyboard support.
+- **Accessible**: text size, high contrast, Read aloud on every page (Alt+R), and full keyboard support. The calculator and settings open inside lessons too.
 
 Updating from 1.x keeps your goals, progress, chats, streak and Grok sign-in. See [CHANGELOG.md](CHANGELOG.md).
 

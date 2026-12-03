@@ -348,7 +348,8 @@ function PathNode({ concept, state, color, selected, onClick }: { concept: Conce
   const lip = state === "mastered" ? "#c99700" : upcoming ? "#0c0c0e" : "rgba(0,0,0,0.35)";
   const shaky = concept.status === "shaky";
   return (
-    <div className="relative flex flex-col items-center" id={state === "current" ? "path-current" : undefined}>
+    // The current lesson gets room above it for its START tag, so the tag never covers the lesson before it.
+    <div className={cx("relative flex flex-col items-center", state === "current" && "mt-11")} id={state === "current" ? "path-current" : undefined}>
       {state === "current" && (
         <div className="pointer-events-none absolute -top-12 left-1/2 z-10 -translate-x-1/2 animate-float whitespace-nowrap rounded-xl border-2 border-line bg-card-2 px-3 py-1.5 text-sm font-extrabold uppercase tracking-wider text-ink">
           Start

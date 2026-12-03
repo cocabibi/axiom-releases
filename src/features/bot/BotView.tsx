@@ -26,7 +26,7 @@ import {
 import { useStore } from "@/lib/store";
 import { getJson } from "@/lib/api";
 import { ask, errorText, hasModel, learnerContext, prompt } from "@/lib/ai";
-import { checkVoice, say, speaker, stopVoice, useVoice } from "@/lib/voice";
+import { checkVoice, say, speaker, stopVoice, systemVoices, useVoice } from "@/lib/voice";
 import { Bot, type Mood } from "@/components/Bot";
 import { Switch } from "@/components/ui";
 import { Markdown } from "@/components/Markdown";
@@ -577,6 +577,8 @@ function VoiceTab({ companion, update }: { companion: Companion; update: Update 
         </section>
       )}
 
+      {(voice.engine === "system" || (usingGrok && available === false)) && <SystemVoices value={voice.systemVoice ?? ""} onChange={(systemVoice) => setVoice({ systemVoice })} name={companion.name} />}
+
       {voice.engine !== "off" && (
         <section className="space-y-6">
           <Slider
@@ -609,6 +611,50 @@ function VoiceTab({ companion, update }: { companion: Companion; update: Update 
         </section>
       )}
     </div>
+  );
+}
+
+/** Choose which of the computer's own voices the bot uses. */
+function SystemVoices({ value, onChange, name }: { value: string; onChange: (v: string) => void; name: string }) {
+  const [list, setList] = useState<SpeechSynthesisVoice[] | null>(null);
+  const [all, setAll] = useState(false);
+  useEffect(() => {
+    void systemVoices().then(setList);
+  }, []);
+  if (!list) return null;
+  if (!list.length)
+    return (
+      <section>
+        <Heading>Computer voice</Heading>
+        <p className="text-sm text-mute">This computer didn't list any voices. On Windows, add one in Settings → Time & language → Speech; on Linux, install speech-dispatcher.</p>
+      </section>
+    );
+  const lang = (navigator.language || "en").slice(0, 2);
+  const mine = list.filter((v) => v.lang.startsWith(lang));
+  const shown = all || !mine.length ? list : mine;
+  const choose = (v: string) => {
+    onChange(v);
+    // Let the setting land, then say hello in the new voice.
+    setTimeout(() => say(`Hi, I'm ${name}. This is how I sound.`), 50);
+  };
+  return (
+    <section>
+      <Heading action={mine.length > 0 && mine.length < list.length && <TextButton onClick={() => setAll(!all)}>{all ? "My language" : `All ${list.length} voices`}</TextButton>}>Computer voice</Heading>
+      <div className="grid gap-x-6 gap-y-1 sm:grid-cols-2">
+        {[{ name: "", label: "Automatic", note: "The most natural voice available" }, ...shown.map((v) => ({ name: v.name, label: v.name.replace(/^Microsoft\s+/, "").replace(/\s+-\s+.*$/, ""), note: v.lang }))].map((v) => {
+          const on = value === v.name;
+          return (
+            <button key={v.name || "auto"} onClick={() => choose(v.name)} className="group flex items-center gap-3 py-2 text-left" aria-pressed={on}>
+              <span className={cx("h-2.5 w-2.5 shrink-0 rounded-full transition-colors", on ? "bg-accent" : "bg-white/10 group-hover:bg-white/25")} />
+              <span className="min-w-0">
+                <span className={cx("block truncate font-bold", on ? "text-ink" : "text-dim")}>{v.label}</span>
+                <span className="block text-xs text-mute">{v.note}</span>
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </section>
   );
 }
 

@@ -847,6 +847,23 @@ function AboutTab() {
           )}
         </Card>
       </Section>
+      <Section title="Keyboard shortcuts">
+        <div className="grid gap-x-8 gap-y-2 text-sm sm:grid-cols-2">
+          {[
+            ["Alt + R", "Read the screen aloud (again to stop)"],
+            ["Alt + C", "Open or close the calculator"],
+            ["Ctrl + ,", "Open Settings"],
+            ["1 to 4", "Pick an answer in a lesson"],
+            ["Enter", "Check, then continue"],
+            ["Esc", "Close a panel, or leave a lesson"],
+          ].map(([k, what]) => (
+            <div key={k} className="flex items-center gap-3">
+              <kbd className="min-w-[72px] rounded-lg bg-card-2 px-2 py-1 text-center font-mono text-xs text-ink">{k}</kbd>
+              <span className="text-dim">{what}</span>
+            </div>
+          ))}
+        </div>
+      </Section>
       <Section title="Quick tour" desc="See where everything is again.">
         <Button
           onClick={() => {

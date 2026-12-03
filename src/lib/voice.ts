@@ -82,19 +82,78 @@ async function fetchSpeech(text: string, voice: string, signal: AbortSignal): Pr
   return URL.createObjectURL(await res.blob());
 }
 
-function systemSay(text: string, signal: AbortSignal) {
-  return new Promise<void>((resolve) => {
-    if (!canUseSystemVoice() || signal.aborted) return resolve();
-    const u = new SpeechSynthesisUtterance(text);
-    u.rate = rate();
-    u.onend = () => resolve();
-    u.onerror = () => resolve();
-    signal.addEventListener("abort", () => {
-      window.speechSynthesis.cancel();
-      resolve();
-    });
-    window.speechSynthesis.speak(u);
+/** The computer's voices, once the system has listed them. */
+export function systemVoices(): Promise<SpeechSynthesisVoice[]> {
+  if (!canUseSystemVoice()) return Promise.resolve([]);
+  const now = window.speechSynthesis.getVoices();
+  if (now.length) return Promise.resolve(now);
+  return new Promise((resolve) => {
+    const done = () => resolve(window.speechSynthesis.getVoices());
+    window.speechSynthesis.addEventListener("voiceschanged", done, { once: true });
+    setTimeout(done, 1500);
   });
+}
+
+function pickSystemVoice(list: SpeechSynthesisVoice[]) {
+  const want = useStore.getState().data.settings.settings.voice?.systemVoice;
+  const lang = (navigator.language || "en").slice(0, 2);
+  return (
+    list.find((v) => v.name === want) ??
+    // Natural-sounding voices first when the system has them.
+    list.find((v) => v.lang.startsWith(lang) && /natural|neural|enhanced|premium/i.test(v.name)) ??
+    list.find((v) => v.lang.startsWith(lang) && v.default) ??
+    list.find((v) => v.lang.startsWith(lang)) ??
+    list.find((v) => v.default)
+  );
+}
+
+// Utterances are kept here until they finish: Chromium can drop the end event
+// (and the speech) of an utterance that gets garbage collected.
+const live = new Set<SpeechSynthesisUtterance>();
+let lastCancel = 0;
+
+async function systemSay(text: string, signal: AbortSignal) {
+  if (!canUseSystemVoice() || signal.aborted) return;
+  const ss = window.speechSynthesis;
+  const voice = pickSystemVoice(await systemVoices());
+  // Speaking right after a cancel is sometimes ignored; give it a moment.
+  const wait = 90 - (performance.now() - lastCancel);
+  if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+  if (signal.aborted) return;
+  await new Promise<void>((resolve) => {
+    const u = new SpeechSynthesisUtterance(text);
+    if (voice) u.voice = voice;
+    u.rate = Math.max(0.5, Math.min(2, rate()));
+    live.add(u);
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      live.delete(u);
+      clearInterval(keepAlive);
+      resolve();
+    };
+    u.onend = finish;
+    u.onerror = finish;
+    signal.addEventListener("abort", () => {
+      cancelSystem();
+      finish();
+    });
+    // Long sentences can stall in Chromium; a pause and resume keeps them going.
+    const keepAlive = setInterval(() => {
+      if (!ss.speaking) return;
+      ss.pause();
+      ss.resume();
+    }, 10000);
+    if (ss.paused) ss.resume();
+    ss.speak(u);
+  });
+}
+
+function cancelSystem() {
+  if (!canUseSystemVoice()) return;
+  window.speechSynthesis.cancel();
+  lastCancel = performance.now();
 }
 
 interface Item {
@@ -214,17 +273,21 @@ export class Speaker {
       const url = this.mode === "grok" ? await (item.audio ?? fetchSpeech(item.text, this.voice, this.ac.signal).catch(() => null)) : null;
       this.prefetch();
       if (this.stopped) return;
+      let played = false;
       if (url) {
-        await new Promise<void>((resolve) => {
+        played = await new Promise<boolean>((resolve) => {
           const el = new Audio(url);
           this.el = el;
-          el.onended = el.onerror = () => resolve();
-          this.ac.signal.addEventListener("abort", () => resolve());
-          el.play().catch(() => resolve());
+          el.onended = () => resolve(true);
+          el.onerror = () => resolve(false);
+          this.ac.signal.addEventListener("abort", () => resolve(true));
+          el.play().catch(() => resolve(false));
         });
         URL.revokeObjectURL(url);
         this.el = null;
-      } else if (this.mode !== "off") await systemSay(item.text, this.ac.signal);
+      }
+      // Whenever Grok's audio can't play, the computer's voice says it instead.
+      if (!played && !this.stopped && canUseSystemVoice() && (this.mode !== "off" || url)) await systemSay(item.text, this.ac.signal);
     } finally {
       this.playing = false;
       void this.pump();
@@ -237,7 +300,8 @@ let current: Speaker | null = null;
 /** Starts a new speaker, stopping whatever was talking. */
 export function speaker(voice?: string) {
   current?.stop();
-  if (canUseSystemVoice()) window.speechSynthesis.cancel();
+  cancelSystem();
+  useReading.setState({ id: null });
   current = new Speaker(voice);
   return current;
 }
@@ -252,9 +316,47 @@ export function say(text: string, onDone?: () => void) {
 export function stopVoice() {
   current?.stop();
   current = null;
-  if (canUseSystemVoice()) window.speechSynthesis.cancel();
+  cancelSystem();
   useVoice.setState({ speaking: false });
+  useReading.setState({ id: null });
 }
+
+// ---------------- read aloud ----------------
+
+/** Which Read aloud button is talking right now, so it can show Stop. */
+export const useReading = create<{ id: string | null }>(() => ({ id: null }));
+
+/** Reads text aloud for a button. Pressing the same button again stops it. */
+export function readAloud(id: string, text: string) {
+  if (useReading.getState().id === id) return stopVoice();
+  if (!text.trim()) return;
+  const s = speaker();
+  useReading.setState({ id });
+  s.onDone = () => {
+    if (useReading.getState().id === id) useReading.setState({ id: null });
+  };
+  s.say(text);
+}
+
+const shown = (el: HTMLElement) => !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length);
+
+/**
+ * The text on screen right now: the open lesson, or the current page. Parts
+ * marked data-read are read on their own when a page has them (the chat
+ * conversation, not the list of chats beside it).
+ */
+export function screenText(): string {
+  const root = (document.querySelector("[data-lesson-root]") ?? document.querySelector("[data-read-root]")) as HTMLElement | null;
+  if (!root) return "";
+  const marked = [...root.querySelectorAll<HTMLElement>("[data-read]")].filter(shown);
+  return (marked.length ? marked : [root])
+    .map((el) => el.innerText)
+    .join("\n\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+export const readScreen = () => readAloud("screen", screenText());
 
 export const voiceOn = () => engine() !== "off";
 

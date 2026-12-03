@@ -146,6 +146,8 @@ function createWindow() {
       sandbox: true,
       spellcheck: true,
       backgroundThrottling: false,
+      // The bot's voice plays as soon as it has something to say.
+      autoplayPolicy: "no-user-gesture-required",
     },
   });
   if (prefs.mainBounds && prefs.mainBounds.maximized) win.maximize();

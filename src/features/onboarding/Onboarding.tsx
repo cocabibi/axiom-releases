@@ -54,6 +54,7 @@ export function Onboarding() {
     if (t && l) remember(`${l.note.replace(/^\w/, (c) => c.toUpperCase())} ${t}`, "you");
     try {
       if (t) sessionStorage.setItem("axiom.firstGoal", t);
+      if (level) sessionStorage.setItem("axiom.firstLevel", level);
     } catch {
       /* ignore */
     }

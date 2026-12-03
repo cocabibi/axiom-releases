@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Paperclip, X, FileText, Sparkles } from "lucide-react";
+import { Paperclip, X, FileText, Sparkles, Compass, Play } from "lucide-react";
 import { Bot } from "@/components/Bot";
 import { Button, Modal, inputCls } from "@/components/ui";
 import { useStore } from "@/lib/store";
@@ -7,6 +7,7 @@ import { createGoal, continueMapping, type MapProgress } from "@/lib/goals";
 import { errorText, hasModel, isAbort } from "@/lib/ai";
 import { attach, FILE_ACCEPT, isAttachable } from "@/lib/attachments";
 import type { Attachment } from "@shared/types";
+import { useLesson } from "@/features/lesson/state";
 
 const IDEAS = ["Ace AP Calculus BC", "Understand how neural networks learn", "Learn Python from zero", "Get good at chess openings", "Pass the SAT math section", "Understand rocket propulsion"];
 
@@ -20,6 +21,8 @@ export function NewGoalDialog({ open, onClose, initial = "", onCreated }: { open
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<MapProgress | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** The goal that was just built: ask where to start before closing. */
+  const [built, setBuilt] = useState<{ id: string; title: string; count: number } | null>(null);
   const ac = useRef<AbortController | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -28,6 +31,7 @@ export function NewGoalDialog({ open, onClose, initial = "", onCreated }: { open
       setText(initial);
       setError(null);
       setProgress(null);
+      setBuilt(null);
     }
   }, [open, initial]);
 
@@ -74,16 +78,54 @@ export function NewGoalDialog({ open, onClose, initial = "", onCreated }: { open
       if (g?.remaining?.length) void continueMapping(id);
       setBusy(false);
       setFiles([]);
-      onClose();
+      setBuilt({ id, title: g?.title ?? text.trim(), count: g?.conceptIds.length ?? 0 });
     } catch (e) {
       if (!isAbort(e)) setError(errorText(e));
       setBusy(false);
     }
   };
 
+  // What they told Axiom during setup decides which start is suggested.
+  const level = (() => {
+    try {
+      return sessionStorage.getItem("axiom.firstLevel");
+    } catch {
+      return null;
+    }
+  })();
+  const beginner = level === "new";
+  const begin = (check: boolean) => {
+    const id = built?.id;
+    try {
+      sessionStorage.removeItem("axiom.firstLevel");
+    } catch {
+      /* ignore */
+    }
+    setBuilt(null);
+    onClose();
+    if (id && check) useLesson.getState().startPlacement(id);
+  };
+
   return (
-    <Modal open={open} onClose={close} title={busy ? null : "New goal"} dismissable={!busy}>
-      {busy ? (
+    <Modal open={open} onClose={built ? () => begin(false) : close} title={busy || built ? null : "New goal"} dismissable={!busy}>
+      {built ? (
+        <div className="flex flex-col items-center py-2 text-center">
+          <Bot companion={companion} mood="happy" size={84} />
+          <div className="mt-4 text-xl font-bold">Your path is ready</div>
+          <div className="mt-1 text-sm text-dim">
+            {built.title}: {built.count} lessons, starting from the very first idea.
+          </div>
+          <p className="mt-4 max-w-sm text-[15px] text-dim">Know some of it already? A 2-minute level check skips everything you know, so you start exactly where you need to.</p>
+          <div className="mt-6 flex w-full flex-col gap-2">
+            <Button variant={beginner ? "soft" : "primary"} size="lg" block onClick={() => begin(true)}>
+              <Compass size={18} /> Find my level (2 min)
+            </Button>
+            <Button variant={beginner ? "primary" : "soft"} size="lg" block onClick={() => begin(false)}>
+              <Play size={18} /> Start from the beginning
+            </Button>
+          </div>
+        </div>
+      ) : busy ? (
         <div className="flex flex-col items-center py-6 text-center">
           <Bot companion={companion} mood="think" size={84} />
           <div className="mt-4 text-lg font-bold">{progress?.title || "Building your path"}</div>

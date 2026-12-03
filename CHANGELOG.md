@@ -1,5 +1,27 @@
 # Changelog
 
+## 2.2.1
+
+### In lessons
+- Open the calculator and Settings in the middle of a lesson, from the buttons at the top right. The calculator docks beside the card, and typing in it never answers the question.
+- **Read aloud** is a clear button on every card. After you check, it also reads the right answer and why.
+
+### Read aloud everywhere
+- A **Read aloud** button at the top of every page reads what's on screen (Alt+R). Each chat reply has its own Read aloud button too.
+- The computer's voice works reliably now, and you can pick which one on My bot → Voice. When Grok's voice can't play, the computer's voice reads it instead.
+
+### Learning from zero
+- New paths are mapped as if you're new to the topic, starting from its first ideas.
+- When a path is ready, choose **Find my level** (a 2-minute check that skips everything you already know) or **Start from the beginning**. What you said during setup decides which one is suggested.
+
+### Your bot
+- The cap is molded to your bot's head, so it sits flush on every body shape with the brim coming off the front.
+- One mouth at a time: a wide grin when happy, an O when surprised or talking. No more circle peeking out above the smile.
+
+### Also
+- Shortcuts: Alt+R reads aloud, Alt+C opens the calculator, Ctrl+, opens Settings. The full list is in Settings → About.
+- The START tag on the path no longer covers the lesson above it.
+
 ## 2.2.0
 
 ### Voice

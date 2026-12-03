@@ -1,4 +1,5 @@
-import { Flame, Zap, CloudOff } from "lucide-react";
+import { Flame, Zap, CloudOff, Volume2, Square } from "lucide-react";
+import { readScreen, useReading } from "@/lib/voice";
 import { useStore } from "@/lib/store";
 import { liveStreak, todayXp } from "@/lib/learning";
 import { Ring } from "./ui";
@@ -23,6 +24,7 @@ export function TopBar() {
   const xp = todayXp(settingsFile);
   const goal = settingsFile.settings.dailyGoalXp || 30;
   const doneToday = settingsFile.streak.lastDay && streak > 0 && xp > 0;
+  const reading = useReading((s) => s.id === "screen");
 
   return (
     <header className="drag flex h-[max(56px,var(--titlebar-h))] shrink-0 items-center gap-3 border-b border-line-soft pl-6 pr-[max(16px,var(--titlebar-right))]">
@@ -33,6 +35,15 @@ export function TopBar() {
           <CloudOff size={14} /> Not saved, retrying
         </span>
       )}
+      <button
+        onClick={readScreen}
+        className={cx("no-drag inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-sm font-bold transition-colors", reading ? "bg-accent/15 text-accent-2" : "text-dim hover:bg-hover hover:text-ink")}
+        title={reading ? "Stop reading (Alt+R)" : "Read this page aloud (Alt+R)"}
+        aria-pressed={reading}
+      >
+        {reading ? <Square size={14} /> : <Volume2 size={17} />}
+        <span className="max-md:hidden">{reading ? "Stop" : "Read aloud"}</span>
+      </button>
       <button
         onClick={() => setView("progress")}
         data-tour="streak"

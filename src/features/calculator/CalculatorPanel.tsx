@@ -167,7 +167,7 @@ export function CalculatorPanel() {
     }
   }, [mode]);
   return (
-    <aside className={cx("flex shrink-0 flex-col border-r border-line-soft bg-side animate-fade", mode === "ti84" ? "w-[380px]" : "w-[320px]")}>
+    <aside data-calc className={cx("flex shrink-0 flex-col border-r border-line-soft bg-side animate-fade", mode === "ti84" ? "w-[380px]" : "w-[320px]")}>
       <div className="flex items-center gap-2 border-b border-line-soft px-3 py-2">
         <Segmented
           value={mode}

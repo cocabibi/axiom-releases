@@ -62,6 +62,27 @@ export function App() {
   useEffect(() => {
     if (ready) void import("./lib/voice").then((m) => m.checkVoice());
   }, [ready]);
+  // Shortcuts that work everywhere: Alt+R reads the screen aloud, Alt+C opens the
+  // calculator, Ctrl+, opens Settings.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.repeat) return;
+      const k = e.key.toLowerCase();
+      if (e.altKey && !e.ctrlKey && !e.metaKey && k === "r") {
+        e.preventDefault();
+        void import("./lib/voice").then((m) => m.readScreen());
+      } else if (e.altKey && !e.ctrlKey && !e.metaKey && k === "c") {
+        e.preventDefault();
+        const st = useStore.getState();
+        st.set({ calcOpen: !st.calcOpen });
+      } else if ((e.ctrlKey || e.metaKey) && e.key === "," && !useLesson.getState().run) {
+        e.preventDefault();
+        useStore.getState().setView("settings");
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   useEffect(() => {
     if (ready || loadError) hideBoot();
   }, [ready, loadError]);
@@ -94,12 +115,12 @@ export function App() {
       <main className="relative flex min-w-0 flex-1 flex-col">
         <TopBar />
         <div className={cx("flex min-h-0 flex-1")}>
-          {calcOpen && (
+          {calcOpen && !run && (
             <Suspense fallback={null}>
               <CalculatorPanel />
             </Suspense>
           )}
-          <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
+          <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden" data-read-root>
             <Suspense fallback={<Loading />}>
               {view === "learn" && <LearnView />}
               {view === "review" && <ReviewView />}

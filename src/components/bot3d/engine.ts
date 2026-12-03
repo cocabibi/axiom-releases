@@ -534,6 +534,123 @@ function upperHull(m: Measure, cy: number, margin: number): THREE.Vector3[] {
   });
 }
 
+interface CapParts {
+  crown: THREE.BufferGeometry;
+  brim: THREE.BufferGeometry;
+  seams: THREE.BufferGeometry[];
+  top: number;
+  button: number;
+}
+const capCache = new WeakMap<Measure, CapParts>();
+
+/**
+ * A baseball cap shaped to the body it sits on. The crown is the top of the
+ * head grown outward by the cap's thickness, so it touches everywhere and can't
+ * float or poke through; it stops a little above the screen. The brim leaves
+ * the front of the rim, reaches forward and curves down at the sides.
+ */
+function moldedCap(m: Measure, f: FaceLayout): CapParts {
+  const hit = capCache.get(m);
+  if (hit) return hit;
+  const T = 0.04; // cap thickness above the head
+  const top = m.top();
+  const screenTop = (m.s.faceY + m.s.visorHalf) * m.scale.y;
+  // Down to where the head is about as wide as a cap, but never over the screen.
+  let reach = 0.6;
+  for (let d = 0.05; d <= 0.6; d += 0.025)
+    if (m.radius(top - d) >= 0.72) {
+      reach = d;
+      break;
+    }
+  const depth = Math.max(0.22, Math.min(Math.max(0.3, reach), top - screenTop - 0.07));
+  const rimY = top - depth;
+  void f;
+
+  // Crown: rings around the vertical axis from the rim up to the top.
+  const RINGS = 16;
+  const AROUND = 64;
+  const rings: THREE.Vector3[][] = [];
+  for (let i = 0; i < RINGS; i++) {
+    const u = i / (RINGS - 1);
+    const y = rimY + (top - 0.004 - rimY) * (1 - (1 - u) * (1 - u));
+    const ring: THREE.Vector3[] = [];
+    for (let j = 0; j < AROUND; j++) {
+      const phi = (j / AROUND) * Math.PI * 2;
+      const h = m.around(y, phi);
+      ring.push(h ? h.p.clone().addScaledVector(h.n, T) : new THREE.Vector3(0, y + T, 0));
+    }
+    rings.push(ring);
+  }
+  const apex = new THREE.Vector3(0, top + T, 0);
+  const pos: number[] = [];
+  const idx: number[] = [];
+  for (const ring of rings) for (const p of ring) pos.push(p.x, p.y, p.z);
+  pos.push(apex.x, apex.y, apex.z);
+  const at = (i: number, j: number) => i * AROUND + (j % AROUND);
+  for (let i = 0; i < RINGS - 1; i++)
+    for (let j = 0; j < AROUND; j++) idx.push(at(i, j), at(i + 1, j), at(i, j + 1), at(i, j + 1), at(i + 1, j), at(i + 1, j + 1));
+  const tip = RINGS * AROUND;
+  for (let j = 0; j < AROUND; j++) idx.push(at(RINGS - 1, j), tip, at(RINGS - 1, j + 1));
+  const crown = new THREE.BufferGeometry();
+  crown.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  crown.setIndex(idx);
+
+  // Seams: thin lines down the crown at the panel edges.
+  const seams = [-0.62, 0.62, -1.75, 1.75].map((phi) => {
+    const j = Math.round(((phi + Math.PI * 2) % (Math.PI * 2)) / ((Math.PI * 2) / AROUND)) % AROUND;
+    const pts = rings.map((r) => r[j].clone()).concat([apex.clone()]);
+    for (const p of pts) {
+      const out = new THREE.Vector3(p.x, 0, p.z);
+      if (out.lengthSq() > 1e-6) p.addScaledVector(out.normalize(), 0.006);
+      p.y += 0.004;
+    }
+    return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, 0.011, 6, false);
+  });
+
+  // Brim: from the front of the rim, forward and down, drooping at the sides.
+  const SPAN = 1.12;
+  const N = 33;
+  const upper: THREE.Vector3[] = [];
+  const outer: THREE.Vector3[] = [];
+  for (let k = 0; k < N; k++) {
+    const s = (k / (N - 1)) * 2 - 1;
+    const phi = s * SPAN;
+    const h = m.around(rimY + 0.01, phi);
+    const root = h ? h.p.clone().addScaledVector(h.n, T * 0.6) : new THREE.Vector3(Math.sin(phi) * 0.5, rimY, Math.cos(phi) * 0.5);
+    root.y = rimY + 0.012;
+    const dir = new THREE.Vector3(Math.sin(phi) * 0.5, 0, Math.cos(phi) * 0.5 + 0.5).normalize();
+    dir.y = -0.3;
+    dir.normalize();
+    const len = 0.56 * Math.pow(Math.max(0, 1 - s * s), 0.55);
+    const end = root.clone().addScaledVector(dir, len);
+    end.y -= 0.07 * s * s;
+    upper.push(root);
+    outer.push(end);
+  }
+  const bp: number[] = [];
+  const bi: number[] = [];
+  const TH = 0.032;
+  for (let k = 0; k < N; k++) {
+    for (const p of [upper[k], outer[k]]) bp.push(p.x, p.y, p.z);
+    for (const p of [upper[k], outer[k]]) bp.push(p.x, p.y - TH, p.z);
+  }
+  for (let k = 0; k < N - 1; k++) {
+    const a = k * 4;
+    const b = (k + 1) * 4;
+    bi.push(a, a + 1, b, b, a + 1, b + 1); // top
+    bi.push(a + 2, b + 2, a + 3, a + 3, b + 2, b + 3); // underside
+    bi.push(a + 1, a + 3, b + 1, b + 1, a + 3, b + 3); // front edge
+  }
+  const brim = new THREE.BufferGeometry();
+  brim.setAttribute("position", new THREE.Float32BufferAttribute(bp, 3));
+  brim.setIndex(bi);
+
+  const parts = { crown, brim, seams, top, button: top + T + 0.035 };
+  for (const g of [crown, brim, ...seams]) shared.add(g);
+  capCache.set(m, parts);
+  return parts;
+}
+
 function buildHead(id: string, m: Measure, M: Mats, fit: ItemFit, f: FaceLayout): Placed | null {
   const c = new THREE.Group();
   switch (id) {
@@ -544,34 +661,19 @@ function buildHead(id: string, m: Measure, M: Mats, fit: ItemFit, f: FaceLayout)
       return { anchor: new THREE.Vector3(0, top - 0.02, 0), content: c, wiggle: c };
     }
     case "cap": {
-      // Crown, top button, and a brim that leaves the crown at the front rim.
-      c.add(mesh(geo("cap-crown", () => dome(0.6, 0.82)), M.main));
-      c.add(mesh(geo("cap-button", () => new THREE.SphereGeometry(0.06, 16, 10)), M.detail, 0, 0.49));
-      // Seams down the crown, like the panels of a real cap.
-      for (const a of [-0.55, 0.55]) {
-        const seam = mesh(geo("cap-seam", () => new THREE.TorusGeometry(0.603, 0.012, 6, 40, Math.PI / 2)), M.detail);
-        seam.scale.y = 0.82;
-        seam.rotation.set(0, a - Math.PI / 2, 0);
-        c.add(seam);
-      }
-      const brim = new THREE.Group();
-      brim.position.set(0, 0.02, 0.5);
-      brim.rotation.x = 0.36;
-      brim.add(
-        mesh(
-          geo("cap-brim", () => {
-            const s = new THREE.Shape();
-            s.absellipse(0, 0, 0.5, 0.58, -0.3, Math.PI + 0.3, false);
-            s.closePath();
-            const g = new THREE.ExtrudeGeometry(s, { depth: 0.035, bevelEnabled: true, bevelThickness: 0.008, bevelSize: 0.008, bevelSegments: 2, curveSegments: 28 });
-            g.rotateX(Math.PI / 2);
-            return g;
-          }),
-          M.detail,
-        ),
-      );
-      c.add(brim);
-      return { anchor: hatAnchor(m, fit, 0.6, domeInside(0.6, 0.49), "cap"), content: c };
+      // Molded to this head, so it sits flush on any shape: crown, panel seams,
+      // top button, and a curved brim that grows out of the front of the rim.
+      const cap = moldedCap(m, f);
+      const at = new THREE.Vector3(0, cap.top, 0);
+      const place = (g: THREE.BufferGeometry, mat: THREE.Material) => {
+        const o = mesh(g, mat);
+        o.position.sub(at);
+        return o;
+      };
+      c.add(place(cap.crown, M.main), place(cap.brim, M.detail));
+      for (const s of cap.seams) c.add(place(s, M.detail));
+      c.add(mesh(geo("cap-button", () => new THREE.SphereGeometry(0.06, 16, 10)), M.detail, 0, cap.button - cap.top));
+      return { anchor: at, content: c };
     }
     case "tophat":
       c.add(mesh(geo("hat-brim", () => new THREE.CylinderGeometry(0.6, 0.6, 0.04, 48)), M.main, 0, 0.02));
@@ -872,6 +974,8 @@ class Rig {
   happyEyes: THREE.Mesh[] = [];
   mouth!: THREE.Mesh;
   mouthOpen!: THREE.Mesh;
+  /** A wide open grin (a "D" on its side) for happy moments. */
+  grin!: THREE.Mesh;
   items: THREE.Object3D[] = [];
   wiggle: THREE.Object3D | null = null;
   ringWrap: THREE.Group | null = null;
@@ -932,7 +1036,7 @@ class Rig {
   }
 
   private buildFace() {
-    for (const o of [...this.eyes, ...this.happyEyes, this.mouth, this.mouthOpen]) if (o) this.attachments.remove(o);
+    for (const o of [...this.eyes, ...this.happyEyes, this.mouth, this.mouthOpen, this.grin]) if (o) this.attachments.remove(o);
     this.eyes = [];
     this.happyEyes = [];
     for (let i = 0; i < 2; i++) {
@@ -946,7 +1050,10 @@ class Rig {
     this.mouth = new THREE.Mesh(geo("smile", () => new THREE.TorusGeometry(0.085, 0.022, 8, 24, Math.PI)), this.eyeMat);
     this.mouthOpen = new THREE.Mesh(geo("mouth-o", () => new THREE.CircleGeometry(0.065, 24)), this.eyeMat);
     this.mouthOpen.visible = false;
-    this.attachments.add(this.mouth, this.mouthOpen);
+    // Flat edge on top, round below.
+    this.grin = new THREE.Mesh(geo("grin", () => new THREE.CircleGeometry(0.1, 32, Math.PI, Math.PI)), this.eyeMat);
+    this.grin.visible = false;
+    this.attachments.add(this.mouth, this.mouthOpen, this.grin);
     this.placeFace(0, 0, "idle");
   }
 
@@ -968,6 +1075,8 @@ class Rig {
     this.mouth.position.set(0, smileY, m.frontZ(0, smileY) + L.lift);
     this.mouth.rotation.z = sad ? 0 : Math.PI;
     this.mouthOpen.position.set(0, L.mouthY, m.frontZ(0, L.mouthY) + L.lift + 0.002);
+    const grinY = L.mouthY + 0.045 * L.k;
+    this.grin.position.set(0, grinY, m.frontZ(0, grinY) + L.lift + 0.002);
   }
 
   private buildRing() {
@@ -1141,8 +1250,11 @@ class Rig {
     this.placeFace(lookSide, lookUp, m);
     for (const e of this.eyes) e.scale.set(m === "wow" ? 1.2 : 1, blink * eyeH, 1);
     const talking = m === "talk";
-    this.mouth.visible = !talking && m !== "think";
-    this.mouthOpen.visible = talking || m === "wow" || m === "think";
+    // Exactly one mouth at a time: a grin when happy, an O when talking,
+    // surprised or thinking, otherwise the smile (or frown when sad).
+    this.grin.visible = happy;
+    this.mouthOpen.visible = !happy && (talking || m === "wow" || m === "think");
+    this.mouth.visible = !happy && !this.mouthOpen.visible;
     const open = talking ? 0.35 + Math.abs(Math.sin(t * 11)) * 0.75 : m === "wow" ? 1.1 : 0.25;
     this.mouthOpen.scale.set(m === "think" ? 1.4 : 1, open, 1);
   }
