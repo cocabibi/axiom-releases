@@ -65,4 +65,6 @@ Data lives in `~/.axiom` (`model.json`, `sessions.json`, `settings.json`, `image
 
 ## School networks
 
+A VPN that covers the whole computer works with Axiom as is. If a VPN app runs as a proxy instead, put its address in Settings → Model → VPN and proxy (or leave it on Automatic to follow the computer's proxy setting); everything follows it, including the account sign-ins. **Check connection** there shows which AI services the network lets through.
+
 Model calls are already encrypted. A school filter still sees the host name, such as `api.x.ai` for Grok, and can block it. In Settings → Model, the School network field takes an https address you control; Axiom sends the same call there under `/h/` plus the real host. Leave it empty at home. The worker to deploy is [`school-relay/worker.js`](school-relay/worker.js).

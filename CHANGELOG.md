@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.2.2
+
+### Works with your VPN
+- New **VPN and proxy** setting in Settings → Model. **Automatic** follows your computer's proxy setting, **Custom proxy** takes the address a VPN app shows when it runs as a proxy (like `127.0.0.1:8080`), and **Off** connects directly.
+- Everything follows it: lessons, chat, voice, sync, and the Grok, ChatGPT, Claude and Gemini sign-ins.
+- If your VPN covers the whole computer, there's nothing to set: Axiom already goes through it.
+- **Check connection** shows which AI services you can reach from the network you're on.
+
 ## 2.2.1
 
 ### In lessons

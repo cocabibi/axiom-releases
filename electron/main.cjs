@@ -1,7 +1,7 @@
 // Axiom desktop shell: starts the local server in-process and opens the window.
 "use strict";
 
-const { app, BrowserWindow, Menu, dialog, ipcMain, nativeTheme, safeStorage, screen, session, shell } = require("electron");
+const { app, BrowserWindow, Menu, dialog, ipcMain, nativeTheme, net: electronNet, safeStorage, screen, session, shell } = require("electron");
 const fs = require("node:fs");
 const net = require("node:net");
 const os = require("node:os");
@@ -116,6 +116,17 @@ async function startServer() {
     }
   } catch (e) {
     log("keychain unavailable", String(e));
+  }
+  // Use the browser engine's network stack when a proxy is in use, so VPN apps
+  // that work as a proxy, system proxies and PAC files all apply.
+  try {
+    await serverMod.setNetworkHost({
+      fetch: (input, init) => electronNet.fetch(input, init),
+      setProxy: (cfg) => session.defaultSession.setProxy(cfg),
+      resolveProxy: (url) => session.defaultSession.resolveProxy(url),
+    });
+  } catch (e) {
+    log("proxy setup failed", String(e));
   }
   const port = await pickPort();
   const { port: actual } = await serverMod.start({ port, host: "127.0.0.1" });

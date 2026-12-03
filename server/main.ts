@@ -12,9 +12,14 @@ import { runChat, listModels } from "./llm";
 import { bridge } from "./bridge";
 import * as sync from "./sync";
 import * as voice from "./voice";
+import * as network from "./network";
+export { setNetworkHost } from "./network";
 
 const VERSION = process.env.AXIOM_VERSION || "2.0.0";
 const req = createRequire(__filename);
+
+// Every call goes through the proxy or VPN setting first, then the school relay.
+globalThis.fetch = network.routedFetch;
 
 // Route model calls through the school relay when one is set (no-op otherwise).
 try {
@@ -384,6 +389,16 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
     if (!q.trim()) return send(res, 400, { error: "Missing q" });
     return send(res, 200, await searchPhoto(q));
   }
+
+  if (p === "/api/proxy" && m === "GET") return send(res, 200, await network.applyProxy());
+  if (p === "/api/proxy" && m === "PUT") {
+    try {
+      return send(res, 200, await network.saveProxy(await readJsonBody(req)));
+    } catch (e) {
+      return send(res, 400, { error: e instanceof Error ? e.message : String(e) });
+    }
+  }
+  if (p === "/api/proxy/check" && m === "GET") return send(res, 200, { services: await network.checkServices(), ...network.status() });
 
   if (p === "/api/relay" && m === "GET") return send(res, 200, readJson("relay.json", { url: "" }));
   if (p === "/api/relay" && m === "PUT") {

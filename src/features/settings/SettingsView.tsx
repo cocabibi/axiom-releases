@@ -382,6 +382,7 @@ function ModelTab() {
         )}
       </Section>
 
+      <NetworkSection />
       <RelaySection />
     </>
   );
@@ -464,6 +465,113 @@ function LocalModels({ current, onUse }: { current: Provider; onUse: (p: Provide
         <Button size="sm" variant="ghost" className="mt-3" onClick={() => void scan()} disabled={busy}>
           {busy ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />} Check again
         </Button>
+      </Card>
+    </Section>
+  );
+}
+
+interface ProxyStatus {
+  mode: "auto" | "custom" | "off";
+  url: string;
+  through: string | null;
+  via: "system" | "custom" | null;
+  desktop: boolean;
+}
+interface ServiceCheck {
+  id: string;
+  label: string;
+  ok: boolean;
+  ms: number;
+  note: string;
+}
+
+/** VPN apps, proxies, and a check of which AI services this network lets through. */
+function NetworkSection() {
+  const [st, setSt] = useState<ProxyStatus | null>(null);
+  const [url, setUrl] = useState("");
+  const [err, setErr] = useState<string | null>(null);
+  const [checks, setChecks] = useState<ServiceCheck[] | "busy" | null>(null);
+  useEffect(() => {
+    getJson<ProxyStatus>("/api/proxy")
+      .then((r) => {
+        setSt(r);
+        setUrl(r.url);
+      })
+      .catch(() => {});
+  }, []);
+  const save = async (mode: ProxyStatus["mode"], u = url) => {
+    try {
+      const r = await sendJson<ProxyStatus>("/api/proxy", "PUT", { mode, url: u });
+      setSt(r);
+      setErr(null);
+      setChecks(null);
+      if (mode === "custom") useStore.getState().toast({ text: `Axiom now connects through ${r.through}.`, tone: "good" });
+    } catch (e) {
+      setErr(errorText(e));
+    }
+  };
+  const check = async () => {
+    setChecks("busy");
+    try {
+      setChecks((await getJson<{ services: ServiceCheck[] }>("/api/proxy/check")).services);
+    } catch (e) {
+      setErr(errorText(e));
+      setChecks(null);
+    }
+  };
+  return (
+    <Section
+      title="VPN and proxy"
+      desc="A VPN that covers your whole computer works with Axiom automatically. If your VPN app runs as a proxy instead (it shows an address like 127.0.0.1:8080), pick Custom and paste that address."
+    >
+      <Card className="space-y-4 p-5">
+        <Segmented
+          value={st?.mode ?? "auto"}
+          onChange={(m) => (m === "custom" && !url.trim() ? setSt(st ? { ...st, mode: "custom" } : st) : void save(m))}
+          options={[
+            { value: "auto", label: "Automatic" },
+            { value: "custom", label: "Custom proxy" },
+            { value: "off", label: "Off" },
+          ]}
+        />
+        {st?.mode === "custom" && (
+          <div className="flex flex-wrap gap-2">
+            <input className={cx(inputCls, "min-w-[220px] flex-1 font-mono text-sm")} value={url} placeholder="127.0.0.1:8080" onChange={(e) => setUrl(e.target.value)} onKeyDown={(e) => e.key === "Enter" && void save("custom")} aria-label="Proxy address" />
+            <Button variant="primary" onClick={() => void save("custom")} disabled={!url.trim()}>
+              Use this proxy
+            </Button>
+          </div>
+        )}
+        <div className="text-sm text-dim">
+          {!st
+            ? "Checking…"
+            : st.through
+              ? `Connecting through ${st.through}${st.via === "system" ? " (your computer's proxy setting)" : ""}.`
+              : st.mode === "off"
+                ? "Connecting directly, ignoring any proxy setting."
+                : "Connecting directly. Your computer has no proxy set, and a whole-computer VPN still covers Axiom."}
+          {st?.through && !st.desktop ? " Model calls follow it in the desktop app; here only the account tools do." : ""}
+        </div>
+        {err && <div className="text-sm text-bad">{err}</div>}
+        <div className="border-t border-line-soft pt-4">
+          <Button size="sm" onClick={() => void check()} disabled={checks === "busy"}>
+            {checks === "busy" ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />} Check connection
+          </Button>
+          {Array.isArray(checks) && (
+            <ul className="mt-3 space-y-1.5 text-sm">
+              {checks.map((c) => (
+                <li key={c.id} className="flex flex-wrap items-center gap-2">
+                  <span className={cx("inline-block h-2 w-2 shrink-0 rounded-full", c.ok ? "bg-good" : "bg-bad")} />
+                  <span className="font-semibold">{c.label}</span>
+                  <span className={c.ok ? "text-mute" : "text-bad"}>{c.ok ? `reachable (${c.ms} ms)` : c.note}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {Array.isArray(checks) && checks.some((c) => !c.ok) && checks.some((c) => c.ok) && (
+            <p className="mt-2 text-xs text-mute">Anything marked reachable works from here. You can switch to one of those above, or run a model on this computer, which needs no internet.</p>
+          )}
+        </div>
       </Card>
     </Section>
   );
