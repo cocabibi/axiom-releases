@@ -182,7 +182,7 @@ export function ProgressView() {
                 </div>
               </>
             ) : (
-              <div className="text-sm text-dim">After a few lessons, Axiom shows which kinds of explanations actually work for you, measured from your answers, not guessed.</div>
+              <div className="text-sm text-dim">After a few lessons, Teach Me shows which kinds of explanations actually work for you, measured from your answers, not guessed.</div>
             )}
           </Card>
           <Card className="p-6">

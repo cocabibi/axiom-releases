@@ -214,11 +214,11 @@ export function normalizeState(raw: Partial<{ model: unknown; sessions: unknown;
     lessonLength: (["short", "standard", "long"] as const).includes(sIn.lessonLength as "short") ? (sIn.lessonLength as Settings["lessonLength"]) : "standard",
     sound: typeof sIn.sound === "boolean" ? sIn.sound : true,
     reducedMotion: !!sIn.reducedMotion,
-    // Someone with goals has clearly used Axiom before.
+    // Someone with goals has clearly used Teach Me before.
     onboarded: typeof sIn.onboarded === "boolean" ? sIn.onboarded : Object.keys(model.goals).length > 0,
     syncEnabled: typeof sIn.syncEnabled === "boolean" ? sIn.syncEnabled : true,
     voice: normalizeVoice(sIn.voice),
-    // People who set Axiom up before the tour existed don't need it.
+    // People who set Teach Me up before the tour existed don't need it.
     toured: typeof sIn.toured === "boolean" ? sIn.toured : sIn.onboarded === true || Object.keys(model.goals).length > 0,
     prefsUpdatedAt: typeof sIn.prefsUpdatedAt === "number" ? sIn.prefsUpdatedAt : 0,
     settingsVersion: SETTINGS_VERSION,

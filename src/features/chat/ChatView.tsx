@@ -400,7 +400,7 @@ export function Composer({ onSend, busy, onStop }: { onSend: (text: string, atts
 
   const addFiles = async (files: File[]) => {
     const ok = files.filter(isAttachable);
-    if (ok.length < files.length) toast({ text: "Some files were skipped. Axiom reads images, PDFs and text files.", tone: "bad" });
+    if (ok.length < files.length) toast({ text: "Some files were skipped. Teach Me reads images, PDFs and text files.", tone: "bad" });
     for (const f of ok) {
       setReading((n) => n + 1);
       try {

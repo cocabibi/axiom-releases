@@ -13,7 +13,9 @@ const isDev = !app.isPackaged;
 
 app.setAppUserModelId(APP_ID);
 // For testing: keep window prefs, logs and the instance lock out of the real profile.
+// The app was called Axiom before; keep its settings folder so nothing is lost on update.
 if (process.env.AXIOM_USER_DATA) app.setPath("userData", process.env.AXIOM_USER_DATA);
+else app.setPath("userData", path.join(app.getPath("appData"), "Axiom"));
 if (!app.requestSingleInstanceLock()) {
   app.quit();
   process.exit(0);
@@ -145,7 +147,7 @@ function createWindow() {
     minWidth: 900,
     minHeight: 600,
     show: false,
-    title: "Axiom",
+    title: "Teach Me",
     icon: fs.existsSync(ICON) ? ICON : undefined,
     backgroundColor: "#000000",
     titleBarStyle: process.platform === "darwin" ? "hiddenInset" : "hidden",
@@ -360,7 +362,7 @@ app.whenReady().then(async () => {
     await startServer();
   } catch (e) {
     log("server failed", String(e && e.stack ? e.stack : e));
-    dialog.showErrorBox("Axiom couldn't start", `${e && e.message ? e.message : e}\n\nDetails are in ${logFile}`);
+    dialog.showErrorBox("Teach Me couldn't start", `${e && e.message ? e.message : e}\n\nDetails are in ${logFile}`);
     app.quit();
     return;
   }

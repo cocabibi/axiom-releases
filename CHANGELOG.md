@@ -1,5 +1,26 @@
 # Changelog
 
+## 2.3.0
+
+### Axiom is now Teach Me
+- New name, and a new icon: a yellow star bot with an antenna. Your goals, progress, chats and settings carry over untouched.
+
+### Teaches instead of quizzing
+- Lessons show you how first: every new step comes with a worked example in plain English before you're asked to do it.
+- Normal spoken English. Technical words get explained the first time they show up.
+- More kinds of questions, with most of them typed answers so you actually work it out.
+- Permutations and combinations are written the way calculators show them: 5P2, 5C3, nPr, nCr.
+
+### Fair checking
+- A right answer counts in any form: 80, 20+60, 5P2+5P3 or P(5,2)+P(5,3) are all the same answer. Anything that isn't a plain number is judged by what you meant, not how it's laid out.
+- You can always type an answer, even on multiple choice questions.
+- Every question is checked by your bot before you get to it. If the answer key or the options were wrong, it's fixed first.
+- **I don't know** now walks you through that exact question step by step: what it's asking, the idea that cracks it, the steps with the numbers, and how to spot it next time.
+
+### Fixes
+- Fractions draw correctly. The top and bottom numbers were full size and ran into the fraction line.
+- The orb and ring bots have the same rounded face screen as the others.
+
 ## 2.2.2
 
 ### Works with your VPN

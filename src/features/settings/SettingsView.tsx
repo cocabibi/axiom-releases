@@ -422,7 +422,7 @@ function LocalModels({ current, onUse }: { current: Provider; onUse: (p: Provide
   const { servers, busy, scan } = useLocalModels();
   const [picked, setPicked] = useState<Record<string, string>>({});
   return (
-    <Section title="Run a model on this computer" desc="Private, free, and works offline. Axiom finds Ollama, LM Studio, llama.cpp, Jan, vLLM and KoboldCpp automatically.">
+    <Section title="Run a model on this computer" desc="Private, free, and works offline. Teach Me finds Ollama, LM Studio, llama.cpp, Jan, vLLM and KoboldCpp automatically.">
       <Card className="p-4">
         {!servers ? (
           <div className="flex items-center gap-2 text-sm text-mute">
@@ -505,7 +505,7 @@ function NetworkSection() {
       setSt(r);
       setErr(null);
       setChecks(null);
-      if (mode === "custom") useStore.getState().toast({ text: `Axiom now connects through ${r.through}.`, tone: "good" });
+      if (mode === "custom") useStore.getState().toast({ text: `Teach Me now connects through ${r.through}.`, tone: "good" });
     } catch (e) {
       setErr(errorText(e));
     }
@@ -522,7 +522,7 @@ function NetworkSection() {
   return (
     <Section
       title="VPN and proxy"
-      desc="A VPN that covers your whole computer works with Axiom automatically. If your VPN app runs as a proxy instead (it shows an address like 127.0.0.1:8080), pick Custom and paste that address."
+      desc="A VPN that covers your whole computer works with Teach Me automatically. If your VPN app runs as a proxy instead (it shows an address like 127.0.0.1:8080), pick Custom and paste that address."
     >
       <Card className="space-y-4 p-5">
         <Segmented
@@ -549,7 +549,7 @@ function NetworkSection() {
               ? `Connecting through ${st.through}${st.via === "system" ? " (your computer's proxy setting)" : ""}.`
               : st.mode === "off"
                 ? "Connecting directly, ignoring any proxy setting."
-                : "Connecting directly. Your computer has no proxy set, and a whole-computer VPN still covers Axiom."}
+                : "Connecting directly. Your computer has no proxy set, and a whole-computer VPN still covers Teach Me."}
           {st?.through && !st.desktop ? " Model calls follow it in the desktop app; here only the account tools do." : ""}
         </div>
         {err && <div className="text-sm text-bad">{err}</div>}
@@ -592,7 +592,7 @@ function RelaySection() {
   return (
     <Section
       title="School network"
-      desc="If a school filter blocks the model's website, paste an https relay you control. Axiom sends the same encrypted call through it. Leave empty at home."
+      desc="If a school filter blocks the model's website, paste an https relay you control. Teach Me sends the same encrypted call through it. Leave empty at home."
     >
       <div className="flex flex-wrap gap-2">
         <input className={cx(inputCls, "min-w-[240px] flex-1")} value={url} placeholder="https://your-relay.example.com/private-path" onChange={(e) => setUrl(e.target.value)} />
@@ -614,7 +614,7 @@ function RelaySection() {
         </Button>
       </div>
       {err && <div className="mt-2 text-sm text-bad">{err}</div>}
-      <div className="mt-2 text-xs text-mute">The relay worker to deploy ships with Axiom (resources/server/axiom-school-relay.js).</div>
+      <div className="mt-2 text-xs text-mute">The relay worker to deploy ships with Teach Me (resources/server/axiom-school-relay.js).</div>
     </Section>
   );
 }
@@ -688,7 +688,7 @@ function LearningTab() {
           ))}
         </Card>
       </Section>
-      <Section title="Accessibility" desc="Make Axiom comfortable to read and use. Everything also works with the keyboard and screen readers.">
+      <Section title="Accessibility" desc="Make Teach Me comfortable to read and use. Everything also works with the keyboard and screen readers.">
         <Card className="space-y-5 p-5">
           <div>
             <div className="mb-2 font-semibold">Text size</div>
@@ -888,7 +888,7 @@ function AdvancedTab() {
   const value = prompts[key] ?? DEFAULT_PROMPTS[key];
   const custom = !!prompts[key]?.trim();
   return (
-    <Section title="Prompts" desc="The instructions behind each part of Axiom. Edit carefully; JSON prompts must keep their output format.">
+    <Section title="Prompts" desc="The instructions behind each part of Teach Me. Edit carefully; JSON prompts must keep their output format.">
       <Segmented value={key} onChange={setKey} options={(Object.keys(PROMPT_INFO) as PromptKey[]).map((k) => ({ value: k, label: PROMPT_INFO[k].label }))} />
       <div className="mt-3 text-sm text-dim">{PROMPT_INFO[key].help}</div>
       <textarea
@@ -918,7 +918,7 @@ function AboutTab() {
   }, []);
   return (
     <>
-      <Section title="Axiom" desc="An adaptive learning partner that learns how you learn.">
+      <Section title="Teach Me" desc="An adaptive learning partner that learns how you learn.">
         <Card className="space-y-3 p-5 text-sm">
           <div className="flex justify-between">
             <span className="text-dim">Version</span>
@@ -994,13 +994,13 @@ function AboutTab() {
       </Section>
       <Section title="Legal">
         <div className="space-y-2 text-sm text-dim">
-          <p>Axiom is free, open-source software provided as is, without any warranty.</p>
+          <p>Teach Me is free, open-source software provided as is, without any warranty.</p>
           <p>AI tutors can make mistakes. Double-check anything important, and follow your school's rules on using AI.</p>
           <p>
-            Axiom is an independent project. It isn't affiliated with or endorsed by xAI, OpenAI, Anthropic, Google or Texas Instruments. Grok, ChatGPT, Claude, Gemini and TI-84 Plus CE are trademarks of their owners and are named only to say what Axiom works with. When you sign in with one of these accounts, that provider's own terms apply to how you use it.
+            Teach Me is an independent project. It isn't affiliated with or endorsed by xAI, OpenAI, Anthropic, Google or Texas Instruments. Grok, ChatGPT, Claude, Gemini and TI-84 Plus CE are trademarks of their owners and are named only to say what Teach Me works with. When you sign in with one of these accounts, that provider's own terms apply to how you use it.
           </p>
           <p>
-            Privacy: Axiom has no servers and collects nothing. See the{" "}
+            Privacy: Teach Me has no servers and collects nothing. See the{" "}
             <a className="text-accent-2 hover:underline" href="https://github.com/cocabibi/axiom-releases/blob/main/PRIVACY.md" target="_blank" rel="noreferrer">
               privacy policy
             </a>
@@ -1012,7 +1012,7 @@ function AboutTab() {
   );
 }
 
-/** The licenses of the open-source software inside Axiom. */
+/** The licenses of the open-source software inside Teach Me. */
 function Licenses() {
   const [text, setText] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
@@ -1042,7 +1042,7 @@ export function FeedbackSection() {
   const [kind, setKind] = useState<"bug" | "idea">("idea");
   const [text, setText] = useState("");
   return (
-    <Section title="Send feedback" desc="Opens a GitHub issue in your browser with your note filled in. You see everything before it's sent, and nothing else from Axiom (no chats, keys or progress) is included.">
+    <Section title="Send feedback" desc="Opens a GitHub issue in your browser with your note filled in. You see everything before it's sent, and nothing else from Teach Me (no chats, keys or progress) is included.">
       <Card className="space-y-3 p-5">
         <Segmented
           value={kind}
@@ -1054,7 +1054,7 @@ export function FeedbackSection() {
         />
         <textarea
           className={cx(inputCls, "min-h-[110px] resize-y")}
-          placeholder={kind === "bug" ? "What happened, and what did you expect?" : "What would make Axiom better for you?"}
+          placeholder={kind === "bug" ? "What happened, and what did you expect?" : "What would make Teach Me better for you?"}
           value={text}
           maxLength={4000}
           onChange={(e) => setText(e.target.value)}

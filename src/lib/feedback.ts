@@ -6,7 +6,7 @@ export function systemInfo(): string {
   const d = window.axiomDesktop;
   const ua = navigator.userAgent;
   const os = /Windows/.test(ua) ? "Windows" : /Mac OS/.test(ua) ? "macOS" : /Linux/.test(ua) ? "Linux" : "other";
-  return `Axiom ${d?.version ?? "web"} on ${os}${d ? ` (${d.platform})` : ""}`;
+  return `Teach Me ${d?.version ?? "web"} on ${os}${d ? ` (${d.platform})` : ""}`;
 }
 
 export function feedbackUrl(kind: "bug" | "idea" | "lesson", title: string, body: string): string {

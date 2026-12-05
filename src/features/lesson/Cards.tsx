@@ -41,7 +41,11 @@ export function TeachCard({ lc }: { lc: LessonCard }) {
 export function ChoiceCard({ lc, answer, setAnswer, checked }: CardUIProps) {
   const c = lc.card;
   const order = useMemo(() => lc.order ?? (c.type === "choice" || c.type === "predict" ? c.options.map((_, i) => i) : []), [lc.order, c]);
+  // Any question can take a typed answer instead of a tap.
+  const [typing, setTyping] = useState(false);
+  useEffect(() => setTyping(false), [lc.key]);
   if (c.type !== "choice" && c.type !== "predict") return null;
+  const typed = typeof answer === "string";
   return (
     <div className="animate-rise">
       {c.type === "predict" && <div className="mb-2 text-xs font-extrabold uppercase tracking-[0.16em] text-accent-2">Make a prediction</div>}
@@ -84,6 +88,26 @@ export function ChoiceCard({ lc, answer, setAnswer, checked }: CardUIProps) {
           );
         })}
       </div>
+      {c.type === "choice" &&
+        (typing || typed ? (
+          <input
+            autoFocus
+            className={cx(inputCls, "mt-4 h-12 font-semibold", checked && "opacity-70")}
+            value={typed ? (answer as string) : ""}
+            onChange={(e) => setAnswer(e.target.value)}
+            placeholder="Type your own answer"
+            disabled={checked}
+            aria-label="Type your own answer"
+            autoComplete="off"
+            spellCheck={false}
+          />
+        ) : (
+          !checked && (
+            <button onClick={() => setTyping(true)} className="mt-3 text-sm font-semibold text-mute hover:text-ink">
+              Or type your own answer
+            </button>
+          )
+        ))}
     </div>
   );
 }

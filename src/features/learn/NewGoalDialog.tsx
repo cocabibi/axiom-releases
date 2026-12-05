@@ -85,7 +85,7 @@ export function NewGoalDialog({ open, onClose, initial = "", onCreated }: { open
     }
   };
 
-  // What they told Axiom during setup decides which start is suggested.
+  // What they told Teach Me during setup decides which start is suggested.
   const level = (() => {
     try {
       return sessionStorage.getItem("axiom.firstLevel");

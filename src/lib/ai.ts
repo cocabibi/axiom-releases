@@ -23,7 +23,7 @@ export function hasModel(): boolean {
   return !!p.model;
 }
 
-/** Persona + what Axiom has measured about how this learner learns. */
+/** Persona + what Teach Me has measured about how this learner learns. */
 export function learnerContext(opts: { remember?: boolean } = {}): string {
   const { data } = useStore.getState();
   const s = data.settings.settings;

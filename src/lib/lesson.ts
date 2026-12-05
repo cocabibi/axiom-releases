@@ -2,7 +2,7 @@
 // grading, and applying the results to the learner model.
 import type { Concept, Goal, Model } from "@shared/types";
 import { completeArrayItems, partialStringField } from "@shared/json";
-import { REVIEW_PROMPT, REPAIR_PROMPT } from "@shared/prompts";
+import { REVIEW_PROMPT, REPAIR_PROMPT, VERIFY_PROMPT, WALKTHROUGH_PROMPT } from "@shared/prompts";
 import { tryNumber } from "@shared/mathexpr";
 import { comesBefore, comesLater } from "@shared/path";
 import { ask, askJson, learnerContext, prompt, styleInstructions } from "./ai";
@@ -331,8 +331,18 @@ export function normalizeAnswer(s: string): string {
 export function localGrade(card: QuestionCard, answer: string | number[] | number): { correct: boolean } | null {
   switch (card.type) {
     case "choice":
-    case "predict":
-      return { correct: answer === card.answer };
+    case "predict": {
+      if (typeof answer === "number") return { correct: answer === card.answer };
+      // A typed answer instead of a tap: compare values, otherwise the model judges it.
+      const raw = String(answer).trim();
+      if (!raw) return { correct: false };
+      const right = card.options[card.answer] ?? "";
+      if (normalizeAnswer(raw) === normalizeAnswer(right)) return { correct: true };
+      const n = tryNumber(normalizeAnswer(raw));
+      const t = tryNumber(normalizeAnswer(right));
+      if (n !== null && t !== null) return { correct: Math.abs(n - t) <= Math.max(1e-9, Math.abs(t) * 0.005) };
+      return null;
+    }
     case "order": {
       const got = answer as number[];
       return { correct: got.every((v, i) => v === i) };
@@ -343,19 +353,16 @@ export function localGrade(card: QuestionCard, answer: string | number[] | numbe
       const wants = [card.answer, ...(card.accept ?? [])].filter(Boolean);
       const norm = normalizeAnswer(raw.replace(card.unit ? new RegExp(`\\s*${card.unit.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*$`, "i") : /$^/, ""));
       if (wants.some((w) => normalizeAnswer(w) === norm)) return { correct: true };
+      // Compare values, so 80, 20+60, 5P2+5P3 and P(5,2)+P(5,3) all count the same.
       const n = tryNumber(norm);
-      if (n !== null) {
-        for (const w of wants) {
-          const target = tryNumber(normalizeAnswer(w));
-          if (target === null) continue;
-          const tol = card.tolerance ?? 0.005;
-          const ok = target === 0 ? Math.abs(n) < 1e-9 + tol : Math.abs(n - target) / Math.abs(target) <= tol;
-          if (ok) return { correct: true };
-        }
-        if (card.numeric) return { correct: false };
+      const targets = wants.map((w) => tryNumber(normalizeAnswer(w))).filter((t): t is number => t !== null);
+      if (n !== null && targets.length) {
+        const tol = card.tolerance ?? 0.005;
+        const hit = targets.some((t) => (t === 0 ? Math.abs(n) < 1e-9 + tol : Math.abs(n - t) / Math.abs(t) <= tol));
+        return { correct: hit };
       }
-      // Words that don't match exactly: let the model decide.
-      return card.numeric ? { correct: false } : null;
+      // Words, units, or a different but equivalent form: the model judges the meaning.
+      return null;
     }
     case "explain":
       return null;
@@ -372,7 +379,9 @@ export interface ModelGrade {
 
 export async function modelGrade(card: QuestionCard, answer: string, concept: Concept | undefined, signal?: AbortSignal): Promise<ModelGrade> {
   const expected =
-    card.type === "input" ? `EXPECTED ANSWER: ${card.answer}${card.accept?.length ? ` (also accept: ${card.accept.join(", ")})` : ""}` : card.type === "explain" ? `RUBRIC: ${card.rubric ?? ""}\nMODEL ANSWER: ${card.explain ?? ""}` : "";
+    card.type === "choice" || card.type === "predict"
+      ? `EXPECTED ANSWER: ${card.options[card.answer]}`
+      : card.type === "input" ? `EXPECTED ANSWER: ${card.answer}${card.accept?.length ? ` (also accept: ${card.accept.join(", ")})` : ""}` : card.type === "explain" ? `RUBRIC: ${card.rubric ?? ""}\nMODEL ANSWER: ${card.explain ?? ""}` : "";
   const g = await askJson<ModelGrade>({
     system: `${prompt("grader")}\n\n${learnerContext()}`,
     messages: [
@@ -393,6 +402,45 @@ export async function modelGrade(card: QuestionCard, answer: string, concept: Co
     misconception: typeof g.misconception === "string" && g.misconception.trim() && g.misconception !== "null" ? g.misconception : null,
     intent: g.intent,
   };
+}
+
+/**
+ * Solves a question card independently before the learner sees it. Returns a
+ * corrected card when the marked answer, the options or the explanation are
+ * wrong, or null when the card is fine (or can't be checked).
+ */
+export async function verifyCard(card: Card, concept: Concept | undefined, signal: AbortSignal): Promise<Card | null> {
+  if (!isQuestion(card) || card.type === "explain") return null;
+  try {
+    const r = await askJson<{ ok?: boolean; card?: unknown }>({
+      system: VERIFY_PROMPT,
+      messages: [{ role: "user", content: `${concept ? `CONCEPT: ${concept.name}: ${concept.summary}
+` : ""}CARD:
+${JSON.stringify(card)}` }],
+      fast: true,
+      signal,
+    });
+    if (!r || r.ok !== false || !r.card) return null;
+    const fixed = normalizeCard(r.card);
+    return fixed && fixed.type === card.type ? fixed : null;
+  } catch {
+    return null;
+  }
+}
+
+/** "I don't know": a step-by-step walkthrough of this exact question. */
+export async function walkThrough(card: QuestionCard, concept: Concept | undefined, signal: AbortSignal, onDelta: (full: string) => void) {
+  const correct =
+    card.type === "choice" || card.type === "predict" ? card.options[card.answer] : card.type === "input" ? card.answer : card.type === "order" ? card.items.join(" → ") : (card.explain ?? "");
+  const { text } = await ask({
+    system: `${WALKTHROUGH_PROMPT}
+
+${learnerContext()}`,
+    messages: [{ role: "user", content: [concept ? `CONCEPT: ${concept.name}: ${concept.summary}` : "", `QUESTION: ${"prompt" in card ? card.prompt : ""}`, `CORRECT ANSWER: ${correct}`].filter(Boolean).join("\n") }],
+    signal,
+    onDelta: (_t, full) => onDelta(full),
+  });
+  return text;
 }
 
 export async function explainAgain(card: QuestionCard, answer: string, concept: Concept | undefined, signal: AbortSignal, onDelta: (full: string) => void) {

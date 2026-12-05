@@ -1,4 +1,4 @@
-// Events other AI assistants logged through Axiom's MCP server
+// Events other AI assistants logged through Teach Me's MCP server
 // (resources/mcp/axiom-mcp.mjs) arrive in ~/.axiom/inbox.jsonl.
 import { useEffect } from "react";
 import { getJson } from "./api";

@@ -50,7 +50,7 @@ export function Sidebar() {
     <aside className={cx("flex h-full shrink-0 flex-col border-r border-line-soft bg-side transition-[width] duration-200", collapsed ? "w-[76px]" : "w-60")}>
       <div className="drag flex h-[max(56px,var(--titlebar-h))] shrink-0 items-center gap-2.5 pl-[max(20px,var(--titlebar-left))] pr-5">
         <Logo size={26} />
-        {!collapsed && <span className="text-[19px] font-extrabold tracking-tight">axiom</span>}
+        {!collapsed && <span className="text-[19px] font-extrabold tracking-tight">teach me</span>}
       </div>
       <nav className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-3 py-2">
         {items.map((it) => (

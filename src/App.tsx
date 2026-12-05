@@ -91,7 +91,7 @@ export function App() {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-4 p-8 text-center">
         <AlertTriangle className="text-bad" size={36} />
-        <div className="text-xl font-bold">Axiom couldn't load your data</div>
+        <div className="text-xl font-bold">Teach Me couldn't load your data</div>
         <div className="max-w-md text-dim">{loadError}</div>
         <Button variant="primary" onClick={() => void load()}>
           <RefreshCw size={16} /> Try again

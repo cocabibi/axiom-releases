@@ -82,3 +82,35 @@ describe("settings sync", () => {
     expect(mergePrefs({ at: 3, prefs: mine }, { at: 2, prefs: theirs })?.prefs.dailyGoalXp).toBe(10);
   });
 });
+
+describe("answers in any form", () => {
+  // The lesson module loads the app store, which expects a browser.
+  const g = globalThis as unknown as Record<string, unknown>;
+  g.localStorage ??= { getItem: () => null, setItem() {}, removeItem() {} };
+  g.window ??= g;
+  g.document ??= { addEventListener() {}, visibilityState: "visible", querySelector: () => null };
+
+  it("reads permutations and combinations however they're written", async () => {
+    const { tryNumber } = await import("../shared/mathexpr");
+    for (const s of ["80", "20+60", "5P2+5P3", "P(5,2)+P(5,3)", "5 P 2 + 5 P 3", "nPr(5,2)+nPr(5,3)"]) expect(tryNumber(s)).toBe(80);
+    expect(tryNumber("5C3")).toBe(10);
+    expect(tryNumber("C(5,3)")).toBe(10);
+  });
+
+  it("marks a right value correct even when the expected answer is written another way", async () => {
+    const { localGrade } = await import("../src/lib/lesson");
+    const card = { type: "input" as const, prompt: "How many codes?", answer: "P(5,2)+P(5,3)", numeric: true };
+    expect(localGrade(card, "80")).toEqual({ correct: true });
+    expect(localGrade(card, "79")).toEqual({ correct: false });
+    // Words go to the model instead of being marked wrong.
+    expect(localGrade(card, "eighty codes")).toBeNull();
+  });
+
+  it("accepts a typed answer on a multiple choice card", async () => {
+    const { localGrade } = await import("../src/lib/lesson");
+    const card = { type: "choice" as const, prompt: "4 × 2?", options: ["6", "8", "24"], answer: 1 };
+    expect(localGrade(card, "8")).toEqual({ correct: true });
+    expect(localGrade(card, "2*4")).toEqual({ correct: true });
+    expect(localGrade(card, 2)).toEqual({ correct: false });
+  });
+});

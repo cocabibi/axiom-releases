@@ -119,7 +119,7 @@ function normalizeFit(raw: unknown): ItemFit {
   };
 }
 
-/** Grok's voices. The live list comes from xAI; these are the ones Axiom offers by name. */
+/** Grok's voices. The live list comes from xAI; these are the ones Teach Me offers by name. */
 export const VOICES: { id: string; label: string; blurb: string }[] = [
   { id: "eve", label: "Eve", blurb: "Bright and upbeat" },
   { id: "ara", label: "Ara", blurb: "Warm and friendly" },

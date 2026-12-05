@@ -1,5 +1,5 @@
 // Data model shared by the app and the local server.
-// Field names match what Axiom 1.x wrote to ~/.axiom so existing goals,
+// Field names match what Teach Me 1.x wrote to ~/.axiom so existing goals,
 // concepts and chats load without conversion. New fields are optional.
 
 export type ConceptKind = "conceptual" | "procedural" | "formal" | "factual";

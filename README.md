@@ -1,14 +1,14 @@
-# Axiom
+# Teach Me
 
 An adaptive learning partner for Windows, macOS and Linux. Tell it a goal, and it builds a path of bite-sized lessons, teaches one idea at a time in the voice of a bot you design, and schedules reviews right before you'd forget.
 
-**Download** the latest from [Releases](https://github.com/cocabibi/axiom-releases/releases): `Axiom-Setup-*.exe` for Windows, `Axiom-*-mac.dmg` for macOS, `Axiom-*.AppImage` or `.deb` for Linux. Windows and Linux copies update themselves.
+**Download** the latest from [Releases](https://github.com/cocabibi/axiom-releases/releases): `Teach-Me-Setup-*.exe` for Windows, `Teach-Me-*-mac.dmg` for macOS, `Teach-Me-*.AppImage` or `.deb` for Linux. Windows and Linux copies update themselves.
 
 > First launch: Windows may say "Windows protected your PC" (click **More info → Run anyway**), and macOS may say the app is from an unidentified developer (right-click → **Open**). That's because the app isn't code-signed yet, not because anything is wrong.
 
 [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/6rgp7zz4wrc)
 
-Axiom is free. If it helps you learn, you can [buy me a coffee](https://buymeacoffee.com/6rgp7zz4wrc).
+Teach Me is free. If it helps you learn, you can [buy me a coffee](https://buymeacoffee.com/6rgp7zz4wrc).
 
 ## Highlights
 
@@ -52,7 +52,7 @@ npm run notices   # list the licenses of bundled packages (also runs on every bu
 | `shared/` | Data types, prompts, companions and tones, path order, JSON repair, math parser, sync merge |
 | `server/` | Local API on 127.0.0.1: data files, model calls, accounts bridge, files, sync |
 | `electron/` | Desktop window, auto-update, save on close |
-| `resources/mcp` | Account bridge (Grok, ChatGPT, Claude, Gemini) and Axiom's MCP server for other AIs |
+| `resources/mcp` | Account bridge (Grok, ChatGPT, Claude, Gemini) and Teach Me's MCP server for other AIs |
 | `resources/server` | School relay shim and account sync helpers |
 | `public/ti84` | TI-84 Plus CE emulator (MIT, bring your own ROM) |
 | `docs/` | Teaching methodology (LearnHarness) |
@@ -65,6 +65,6 @@ Data lives in `~/.axiom` (`model.json`, `sessions.json`, `settings.json`, `image
 
 ## School networks
 
-A VPN that covers the whole computer works with Axiom as is. If a VPN app runs as a proxy instead, put its address in Settings → Model → VPN and proxy (or leave it on Automatic to follow the computer's proxy setting); everything follows it, including the account sign-ins. **Check connection** there shows which AI services the network lets through.
+A VPN that covers the whole computer works with Teach Me as is. If a VPN app runs as a proxy instead, put its address in Settings → Model → VPN and proxy (or leave it on Automatic to follow the computer's proxy setting); everything follows it, including the account sign-ins. **Check connection** there shows which AI services the network lets through.
 
-Model calls are already encrypted. A school filter still sees the host name, such as `api.x.ai` for Grok, and can block it. In Settings → Model, the School network field takes an https address you control; Axiom sends the same call there under `/h/` plus the real host. Leave it empty at home. The worker to deploy is [`school-relay/worker.js`](school-relay/worker.js).
+Model calls are already encrypted. A school filter still sees the host name, such as `api.x.ai` for Grok, and can block it. In Settings → Model, the School network field takes an https address you control; Teach Me sends the same call there under `/h/` plus the real host. Leave it empty at home. The worker to deploy is [`school-relay/worker.js`](school-relay/worker.js).

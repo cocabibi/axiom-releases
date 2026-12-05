@@ -187,6 +187,41 @@ const dome = (r: number, flatten = 1) => {
   return g;
 };
 
+/**
+ * A rounded-rectangle screen laid onto a sphere of radius R. From the front it
+ * has the same soft corners as the screens on the flat-faced bots.
+ */
+function roundedVisor(w: number, h: number, r: number, R: number) {
+  const ring = roundedRect(w, h, r).getSpacedPoints(120).slice(0, -1);
+  const RINGS = 12;
+  const n = ring.length;
+  const pos: number[] = [];
+  for (let k = 1; k <= RINGS; k++) {
+    const t = k / RINGS;
+    for (const p of ring) {
+      const x = p.x * t;
+      const y = p.y * t;
+      pos.push(x, y, Math.sqrt(Math.max(0, R * R - x * x - y * y)));
+    }
+  }
+  const centre = pos.length / 3;
+  pos.push(0, 0, R);
+  const idx: number[] = [];
+  for (let j = 0; j < n; j++) idx.push(centre, j, (j + 1) % n);
+  for (let k = 0; k < RINGS - 1; k++)
+    for (let j = 0; j < n; j++) {
+      const a = k * n + j;
+      const b = k * n + ((j + 1) % n);
+      const c = (k + 1) * n + j;
+      const d = (k + 1) * n + ((j + 1) % n);
+      idx.push(a, c, b, b, c, d);
+    }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  return g;
+}
+
 const EXTRUDE = { depth: 0.7, bevelEnabled: true, bevelThickness: 0.28, bevelSize: 0.22, bevelSegments: 8, curveSegments: 32 };
 
 interface BodySpec {
@@ -279,7 +314,7 @@ function bodySpec(shape: string): BodySpec {
         faceZ: 0.92,
         faceY: 0,
         visorHalf: 0.34,
-        visor: geo("cap-s", () => new THREE.SphereGeometry(0.935, 48, 24, Math.PI / 2 - 0.7, 1.4, Math.PI / 2 - 0.38, 0.76)),
+        visor: geo("visor-round-s", () => roundedVisor(1.2, 0.7, 0.27, 0.935)),
         curved: true,
         ring: true,
       };
@@ -290,7 +325,7 @@ function bodySpec(shape: string): BodySpec {
         faceZ: 1,
         faceY: 0,
         visorHalf: 0.39,
-        visor: geo("cap", () => new THREE.SphereGeometry(1.015, 48, 24, Math.PI / 2 - 0.72, 1.44, Math.PI / 2 - 0.4, 0.8)),
+        visor: geo("visor-round", () => roundedVisor(1.36, 0.8, 0.3, 1.015)),
         curved: true,
         ring: false,
       };
@@ -961,7 +996,7 @@ class Rig {
   // One flat color per part.
   bodyMat = flat(0xffffff);
   trimMat = flat(0xffffff);
-  visorMat = flat(0x0b0d12);
+  visorMat = new THREE.MeshBasicMaterial({ color: 0x0b0d12, side: THREE.DoubleSide });
   eyeMat = flat(0xe9fdff);
   trimItem = itemMat(0xffffff);
   mats = {

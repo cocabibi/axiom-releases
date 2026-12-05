@@ -4,7 +4,7 @@ import { useLesson } from "./state";
 import { ChoiceCard, ExplainCard, InputCard, OrderCard, TeachCard, type Answer } from "./Cards";
 import { LessonComplete } from "./Complete";
 import { AskPanel } from "./AskPanel";
-import { explainAgain, finishLesson, isQuestion, localGrade, modelGrade, recordAnswer, toLessonCard, xpFor, CARD_COUNT, type CardResult, type LessonSummary } from "@/lib/lesson";
+import { explainAgain, walkThrough, finishLesson, isQuestion, localGrade, modelGrade, recordAnswer, toLessonCard, xpFor, CARD_COUNT, type CardResult, type LessonSummary } from "@/lib/lesson";
 import { useStore } from "@/lib/store";
 import { companionLine } from "@shared/companions";
 import { Bot, SpeechBubble, type Mood } from "@/components/Bot";
@@ -29,7 +29,7 @@ const TIPS = [
   "Tip: press 1 to 4 to pick an answer, Enter to check.",
   "Tip: missed questions come back at the end of the lesson.",
   "Tip: \"Explain differently\" gets you a fresh angle on any miss.",
-  "Tip: Axiom schedules reviews right before you'd forget.",
+  "Tip: Teach Me schedules reviews right before you'd forget.",
 ];
 
 export function LessonPlayer() {
@@ -114,7 +114,7 @@ export function LessonPlayer() {
 
   const canCheck = useMemo(() => {
     if (!card || !question) return true;
-    if (card.type === "choice" || card.type === "predict") return typeof answer === "number";
+    if (card.type === "choice" || card.type === "predict") return typeof answer === "number" || (typeof answer === "string" && answer.trim().length > 0);
     if (card.type === "order") return Array.isArray(answer) && answer.length === card.items.length;
     return typeof answer === "string" && answer.trim().length > 0;
   }, [card, question, answer]);
@@ -175,7 +175,9 @@ export function LessonPlayer() {
     if (ph !== "answering" || !canCheck) return;
     const ansText =
       card.type === "choice" || card.type === "predict"
-        ? card.options[answer as number]
+        ? typeof answer === "string"
+          ? answer
+          : card.options[answer as number]
         : card.type === "order"
           ? (answer as number[]).map((i) => card.items[i]).join(" → ")
           : String(answer ?? "");
@@ -245,6 +247,20 @@ export function LessonPlayer() {
   const requestClose = () => {
     if (summary || !Object.keys(run.results).length) close();
     else setQuitOpen(true);
+  };
+
+  // "I don't know": count it as a miss, then walk through this exact question step by step.
+  const dontKnow = async () => {
+    if (!card || !isQuestion(card)) return;
+    finishResult({ correct: false, score: 0, attempts: 1, answer: "(I don't know)" });
+    setAgain({ text: "", busy: true });
+    const ac = new AbortController();
+    try {
+      const text = await walkThrough(card, concept, ac.signal, (full) => setAgain({ text: full, busy: true }));
+      setAgain({ text, busy: false });
+    } catch (e) {
+      setAgain({ text: errorText(e), busy: false });
+    }
   };
 
   const explainDifferently = async () => {
@@ -480,7 +496,7 @@ export function LessonPlayer() {
                               <MessageCircleQuestion size={16} /> Ask {companion.name}
                             </button>
                             {card.type !== "predict" && (
-                              <button onClick={() => finishResult({ correct: false, score: 0, attempts: 1, answer: "(skipped)" })} className="inline-flex items-center gap-1.5 text-sm font-semibold text-mute hover:text-ink">
+                              <button onClick={() => void dontKnow()} className="inline-flex items-center gap-1.5 text-sm font-semibold text-mute hover:text-ink">
                                 I don't know
                               </button>
                             )}

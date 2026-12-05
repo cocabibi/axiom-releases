@@ -62,7 +62,7 @@ export async function streamChat(
     res = await fetch("/api/chat", { method: "POST", headers: { ...H, "content-type": "application/json" }, body: JSON.stringify(req), signal });
   } catch (e) {
     if (signal?.aborted) return { text: "", reasoning: "", aborted: true };
-    throw new ApiError(0, "Axiom's local server isn't responding. Restart Axiom.");
+    throw new ApiError(0, "Teach Me's local server isn't responding. Restart Teach Me.");
   }
   await check(res);
   if (!res.body) throw new ApiError(500, "Empty response");

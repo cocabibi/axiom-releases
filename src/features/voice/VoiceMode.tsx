@@ -49,7 +49,7 @@ export function VoiceMode({ sessionId, onClose }: { sessionId: string; onClose: 
       rec.current = null;
       if (!alive.current) return;
       const msg = e instanceof Error ? e.message : String(e);
-      setError(/denied|NotAllowed|Permission/i.test(msg) ? "Axiom can't use the microphone. Allow it in your system's privacy settings, then try again." : msg);
+      setError(/denied|NotAllowed|Permission/i.test(msg) ? "Teach Me can't use the microphone. Allow it in your system's privacy settings, then try again." : msg);
       setPhase("error");
     }
   };

@@ -39,7 +39,7 @@ export function LearnView() {
         <Empty
           icon={<Target size={44} />}
           title="What do you want to learn?"
-          body="Tell Axiom a goal, like a class, an exam, a skill, or something you're curious about. It builds a path of bite-sized lessons and adapts to how you learn."
+          body="Tell Teach Me a goal, like a class, an exam, a skill, or something you're curious about. It builds a path of bite-sized lessons and adapts to how you learn."
           action={
             <Button variant="primary" size="xl" onClick={() => setNewOpen(true)}>
               <Plus size={20} /> New goal
@@ -550,7 +550,7 @@ function SidePanel({ goal }: { goal: Goal }) {
         <div className="mb-1 flex items-center gap-2 font-bold">
           <RotateCcw size={16} className="text-blue" /> Review
         </div>
-        <div className="text-sm text-dim">{due.length ? `${plural(due.length, "concept")} ready for a quick refresh. Reviewing at the right time is how memories stick.` : "Nothing due. Axiom schedules reviews right before you'd forget."}</div>
+        <div className="text-sm text-dim">{due.length ? `${plural(due.length, "concept")} ready for a quick refresh. Reviewing at the right time is how memories stick.` : "Nothing due. Teach Me schedules reviews right before you'd forget."}</div>
         {due.length > 0 && (
           <Button block className="mt-4" variant="soft" onClick={() => startReview(due)}>
             Review {Math.min(due.length, 12)} now

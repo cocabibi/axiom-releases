@@ -1,4 +1,4 @@
-// Draws the Axiom mark (a white fractal triangle on a black rounded tile) as
+// Draws the Teach Me mark (a yellow star bot on a black rounded tile) as
 // SVG, then renders PNGs and a multi-size .ico for the desktop builds.
 // Usage: node scripts/make-icons.mjs   (renders with Electron, which is installed)
 import fs from "node:fs";
@@ -22,21 +22,23 @@ export function fractal(x, y, s, depth, gap = 0) {
 const r = (n) => Math.round(n * 100) / 100;
 const path9 = (tris) => tris.map((t) => `M${t.map(([a, b]) => `${r(a)} ${r(b)}`).join(" L")} Z`).join(" ");
 
-// The tile: black rounded square with a faint top light, mark centered.
-const mark = fractal(22, 26, 56, 2, 0.9);
+// The mark: a four-point star bot with an antenna, the same bot as in the app.
+export const BOT = "<path d=\"M50 20 L61.31 44.69 L86 56 L61.31 67.31 L50 92 L38.69 67.31 L14 56 L38.69 44.69 Z\" fill=\"#ffc800\" stroke=\"#ffc800\" stroke-width=\"5\" stroke-linejoin=\"round\"/><line x1=\"50\" y1=\"18\" x2=\"50\" y2=\"9\" stroke=\"#d19c00\" stroke-width=\"3\" stroke-linecap=\"round\"/><circle cx=\"50\" cy=\"7.2\" r=\"4.3\" fill=\"#ffffff\"/><rect x=\"35.5\" y=\"47.5\" width=\"29\" height=\"17\" rx=\"7\" fill=\"#0b0d12\"/><rect x=\"41.3\" y=\"50.4\" width=\"4.6\" height=\"7.6\" rx=\"2.3\" fill=\"#ffffff\"/><rect x=\"54.1\" y=\"50.4\" width=\"4.6\" height=\"7.6\" rx=\"2.3\" fill=\"#ffffff\"/><path d=\"M46.6 60.4 Q50 63.2 53.4 60.4\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"1.9\" stroke-linecap=\"round\"/>";
+
+// The tile: black rounded square with a faint glow, the bot centered.
 const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b1b1f"/><stop offset="1" stop-color="#000"/></linearGradient>
-    <radialGradient id="glow" cx="50%" cy="58%" r="45%"><stop offset="0" stop-color="#7c5cff" stop-opacity="0.35"/><stop offset="1" stop-color="#7c5cff" stop-opacity="0"/></radialGradient>
+    <radialGradient id="glow" cx="50%" cy="56%" r="45%"><stop offset="0" stop-color="#ffc800" stop-opacity="0.22"/><stop offset="1" stop-color="#ffc800" stop-opacity="0"/></radialGradient>
   </defs>
   <rect x="2" y="2" width="96" height="96" rx="22" fill="url(#bg)"/>
   <rect x="2" y="2" width="96" height="96" rx="22" fill="url(#glow)"/>
   <rect x="2.5" y="2.5" width="95" height="95" rx="21.5" fill="none" stroke="#ffffff" stroke-opacity="0.08"/>
-  <path d="${path9(mark)}" fill="#ffffff"/>
+  <g transform="translate(50 51) scale(0.84) translate(-50 -50)">${BOT}</g>
 </svg>`;
 
-// The bare mark for the web favicon and in-app logo.
-const bare = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path d="${path9(fractal(4, 8, 92, 2, 1.2))}" fill="#ffffff"/></svg>`;
+// The bare bot for the web favicon and in-app logo.
+const bare = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">${BOT}</svg>`;
 
 fs.writeFileSync(path.join(root, "resources/icons/icon.svg"), svg);
 fs.writeFileSync(path.join(root, "public/icon.svg"), svg);
